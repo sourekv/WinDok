@@ -26,6 +26,8 @@ Documentation: [functional specification](docs/SPECIFICATION.md) (what the app d
 
 Settings and the radio list are stored in `%APPDATA%\WinDok\settings.json`. PINs are stored in plain text.
 
+A diagnostic log can be switched on in the *Settings* menu (*Diagnostic log*, off by default). It is written to `%APPDATA%\WinDok\winDok.log` and kept under 256 kB; see [SPECIFICATION.md](docs/SPECIFICATION.md), section 13.1.
+
 ### Sessions
 
 The radio keeps a single FSAPI session. When another controller (a phone app, another PC) connects, it takes the session over. WinDok then opens a new one with the next request (HTTP 404, then `CREATE_SESSION`, then a retry), so the controllers keep taking it from each other. This is how FSAPI works, not a WinDok bug.

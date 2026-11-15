@@ -207,7 +207,7 @@ Settings the radio does not have are hidden. Setting the time by hand is not off
 - A refused command does not mark the radio as unavailable.
 - A single dropped connection is ignored (only logged).
 - Two network errors in a row mark the radio as unavailable (*Unavailable* under the name). The app keeps trying every 2 s and recovers on its own.
-- *Settings*, *Diagnostic log* (a check mark, off by default) switches the log `winDok.log` next to `settings.json` on and off. When on, it records start, exit, unhandled errors and connection failures with their cause; the file is cut back when it grows over 256 kB. When off, nothing is written and an existing file is left as it is. The menu item shows the path of the file as a tooltip. The choice is saved.
+- Problems can be traced in the diagnostic log, which is off by default (section 13.1).
 
 ## 12. Control sessions and other controllers
 
@@ -221,8 +221,34 @@ Reading the details at start (section 3.4) uses the PIN alone, without a session
 |---|---|
 | Radio list, language, theme, selected radio | `%APPDATA%\WinDok\settings.json` |
 | Cached pictures of the radios | `%APPDATA%\WinDok\icons\<host>.img` |
+| Diagnostic log (only when switched on) | `%APPDATA%\WinDok\winDok.log` |
 
 PINs are stored in plain text (they protect the radio in the home network only). Settings are written atomically (temp file, then replace). A broken settings file means defaults. If saving fails, the app shows *Could not save the settings: {message}* and keeps running.
+
+### 13.1 Diagnostic log
+
+**Location:** `%APPDATA%\WinDok\winDok.log`, that is `C:\Users\<user name>\AppData\Roaming\WinDok\winDok.log`, in the same folder as `settings.json`. To open the folder, type `%APPDATA%\WinDok` into the address bar of File Explorer or into *Run* (Win+R).
+
+**Switching on and off:** *Settings* (the gear at the bottom left), *Diagnostic log*. It is a check item, off by default, and the choice is saved. Hovering over the item shows the full path of the file.
+
+- **Off:** nothing is written. An existing file is left as it is; delete it by hand if it is not needed.
+- **On:** the first line is *Log switched on* with the version. From then on, also after a restart, the log records:
+  - start of the app (version and process number) and its exit (exit code), and the end of the Windows session;
+  - unhandled errors with their full description;
+  - connection failures per radio (address, kind of error, its cause, and how many in a row);
+  - refused commands (*The radio refused the command* and similar), once per new message.
+
+**Size:** when the file grows over 256 kB, it is cut back to its last 128 kB, so it never grows without limit.
+
+**Example** (illustrative):
+
+```
+2026-11-15 16:21:04.980  Log switched on, version 0.4.9, process 34020
+2026-11-15 16:25:12.311  192.168.1.20: HttpRequestException (1x): <cause reported by Windows>
+2026-11-15 16:40:57.002  Exit, code 0
+```
+
+The log contains the addresses of the radios. It is meant for troubleshooting; look through it before sending it to anyone.
 
 ## 14. Known limitations
 

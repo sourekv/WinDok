@@ -309,6 +309,22 @@ Some radios drop a single HTTP connection now and then, e.g. around stopping a l
 
 Saving writes `settings.json.tmp` and then moves it over the file, so a crash cannot leave half a file. Unknown or broken content loads as defaults.
 
+### 5.1 Diagnostic log (`AppLog`)
+
+| Item | Detail |
+|---|---|
+| File | `AppLog.FilePath` = the folder of `AppSettings.FilePath` + `winDok.log`, normally `%APPDATA%\WinDok\winDok.log`. With `WINDOK_SETTINGS` the log moves next to that settings file, so test runs do not write into the real log. |
+| Switch | `AppLog.Enabled`, loaded from `AppSettings.Logging` in `App.OnStartup` before the first line, and changed by the *Diagnostic log* item of the settings menu (`MainWindow.SettingsButton_Click`). When it is false, `Write` returns at once. |
+| Format | one line per entry: local time `yyyy-MM-dd HH:mm:ss.fff`, two spaces, text; UTF-8 |
+| Size | `Trim` before every write: over 256 kB (`MaxBytes`) the file is cut to its last 128 kB |
+| Threads | a lock around trim and append; I/O errors and missing rights are swallowed, logging never breaks the app |
+
+**What writes to it:**
+
+- `App`: start (version, process id), exit (code), `SessionEnding`, `DispatcherUnhandledException` (the app keeps running and shows a message), `AppDomain.UnhandledException` (*FATAL*, the process ends), `TaskScheduler.UnobservedTaskException`.
+- `RadioViewModel.Fail`: transport errors with the inner cause and the count in a row (`HttpRequestException (1x): …`); FSAPI refusals once per new error text.
+- The settings menu: *Log switched on* / *Log switched off*.
+
 ## 6. UI implementation
 
 - **MVVM without a framework.** `ObservableObject` (`Set`, `OnPropertyChanged`) and `RelayCommand` are in `ViewModels/Mvvm.cs`. Converters: `BoolToVis` (WPF built-in), `InvBoolToVis` and `NullToVis` (`Views/Converters.cs`; `NullToVis` also hides empty strings).
