@@ -161,11 +161,24 @@ public sealed class RadioViewModel : ObservableObject, IDisposable
 
     public string Name => Config.Name is { Length: > 0 } n ? n : Config.RadioName is { Length: > 0 } r ? r : Config.Host;
 
-    public string Subtitle =>
-        _connecting && !_connected ? $"{Config.Host} · {L.Connecting}"
-        : !_isOnline && _error is not null ? $"{Config.Host} · {L.Offline}"
-        : _info is { Version.Length: > 0 } ? $"{Config.Host} · {_info.Version}"
-        : Config.Host;
+    /// <summary>Connection state under the name (connecting / offline); null when connected.</summary>
+    public string? Subtitle =>
+        _connecting && !_connected ? L.Connecting
+        : !_isOnline && _error is not null ? L.Offline
+        : null;
+
+    /// <summary>Technical details (firmware, radio ID, FSAPI URL) for the header tooltip and the edit dialog.</summary>
+    public string Details
+    {
+        get
+        {
+            var lines = new List<string> { $"{L.Get("DetailAddress")}: {Config.Host}" };
+            if (_info is { Version.Length: > 0 }) lines.Add($"{L.Get("DetailFirmware")}: {_info.Version}");
+            if (_info is { RadioId.Length: > 0 }) lines.Add($"{L.Get("DetailRadioId")}: {_info.RadioId}");
+            lines.Add($"FSAPI: {Config.ResolveFsapiUrl()}");
+            return string.Join(Environment.NewLine, lines);
+        }
+    }
 
     public bool IsOnline { get => _isOnline; private set { if (Set(ref _isOnline, value)) RaiseView(); } }
 
@@ -320,6 +333,7 @@ public sealed class RadioViewModel : ObservableObject, IDisposable
         {
             _connecting = false;
             OnPropertyChanged(nameof(Subtitle));
+            OnPropertyChanged(nameof(Details));
             CommandManager.InvalidateRequerySuggested();
         }
     }
@@ -390,6 +404,7 @@ public sealed class RadioViewModel : ObservableObject, IDisposable
     private void OnLanguageChanged()
     {
         RaiseView();
+        OnPropertyChanged(nameof(Details));
         OnPropertyChanged(nameof(NavPathText));
         _ = LoadListAsync();
     }

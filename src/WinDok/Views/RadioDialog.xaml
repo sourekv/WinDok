@@ -17,6 +17,13 @@
         <TextBox x:Name="PinBox" Width="120" HorizontalAlignment="Left"/>
         <TextBlock Text="{loc:T DialogPinHint}" Style="{StaticResource Hint}" Margin="0,4,0,0"/>
 
+        <!-- Technical details of the radio (edit only); read-only text box so they can be copied -->
+        <StackPanel x:Name="DetailsPanel" Visibility="Collapsed" Margin="0,16,0,0">
+            <TextBlock Text="{loc:T DetailsLabel}" Style="{StaticResource SectionTitle}" Margin="0,0,0,4"/>
+            <TextBox x:Name="DetailsBox" IsReadOnly="True" TextWrapping="Wrap" BorderThickness="0" Padding="0"
+                     Background="Transparent" Foreground="{DynamicResource MutedBrush}" FontSize="12"/>
+        </StackPanel>
+
         <TextBlock x:Name="Message" TextWrapping="Wrap" Margin="0,14,0,0" Visibility="Collapsed"/>
 
         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,20,0,0">

@@ -135,7 +135,7 @@
                          ScrollViewer.HorizontalScrollBarVisibility="Disabled">
                     <ListBox.ItemTemplate>
                         <DataTemplate DataType="{x:Type vm:RadioViewModel}">
-                            <Grid>
+                            <Grid Background="Transparent" ToolTip="{Binding Details}" ToolTipService.ShowDuration="30000">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="Auto"/>
                                     <ColumnDefinition Width="*"/>
@@ -143,7 +143,8 @@
                                 <ContentControl Content="{Binding}" ContentTemplate="{StaticResource RadioPicture}" Width="40" Height="40" Margin="0,0,10,0"/>
                                 <StackPanel Grid.Column="1" VerticalAlignment="Center">
                                     <TextBlock Text="{Binding Name}" FontSize="13.5" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
-                                    <TextBlock Text="{Binding Config.Host}" FontSize="11.5" Foreground="{DynamicResource MutedBrush}"/>
+                                    <TextBlock Text="{Binding Subtitle}" FontSize="11.5" Foreground="{DynamicResource MutedBrush}"
+                                               Visibility="{Binding Subtitle, Converter={StaticResource NullToVis}}"/>
                                 </StackPanel>
                             </Grid>
                         </DataTemplate>
@@ -172,11 +173,13 @@
                         <ColumnDefinition Width="*"/>
                         <ColumnDefinition Width="Auto"/>
                     </Grid.ColumnDefinitions>
-                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Background="Transparent"
+                                ToolTip="{Binding Details}" ToolTipService.ShowDuration="30000">
                     <ContentControl Content="{Binding}" ContentTemplate="{StaticResource RadioPicture}" Width="64" Height="64" Margin="0,0,14,0"/>
                     <StackPanel VerticalAlignment="Center">
                         <TextBlock Text="{Binding Name}" FontSize="22" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
-                        <TextBlock Text="{Binding Subtitle}" FontSize="12" Foreground="{DynamicResource MutedBrush}" Margin="0,3,0,0"/>
+                        <TextBlock Text="{Binding Subtitle}" FontSize="12" Foreground="{DynamicResource MutedBrush}" Margin="0,3,0,0"
+                                   Visibility="{Binding Subtitle, Converter={StaticResource NullToVis}}"/>
                     </StackPanel>
                     </StackPanel>
                     <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">

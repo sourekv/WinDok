@@ -11,7 +11,7 @@ public partial class RadioDialog : Window
     private readonly RadioConfig? _original;
     private RadioConfig? _result;
 
-    private RadioDialog(RadioConfig? original)
+    private RadioDialog(RadioConfig? original, string? details)
     {
         InitializeComponent();
         _original = original;
@@ -20,13 +20,18 @@ public partial class RadioDialog : Window
         HostBox.Text = original?.Host ?? "";
         NameBox.Text = original?.Name ?? "";
         PinBox.Text = original?.Pin ?? FsapiClient.DefaultPin;
+        if (!string.IsNullOrEmpty(details))
+        {
+            DetailsBox.Text = details;
+            DetailsPanel.Visibility = Visibility.Visible;
+        }
         Loaded += (_, _) => HostBox.Focus();
     }
 
     /// <summary>Shows the dialog; returns the new settings, or null when cancelled.</summary>
-    public static RadioConfig? Show(Window owner, RadioConfig? config)
+    public static RadioConfig? Show(Window owner, RadioConfig? config, string? details = null)
     {
-        var dialog = new RadioDialog(config) { Owner = owner };
+        var dialog = new RadioDialog(config, details) { Owner = owner };
         return dialog.ShowDialog() == true ? dialog._result : null;
     }
 

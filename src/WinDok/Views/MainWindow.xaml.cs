@@ -17,7 +17,7 @@ public partial class MainWindow : Window
         InitializeComponent();
         _vm = new MainViewModel
         {
-            ShowRadioDialog = config => RadioDialog.Show(this, config),
+            ShowRadioDialog = (config, details) => RadioDialog.Show(this, config, details),
             Confirm = text => MessageBox.Show(this, text, L.ErrorCaption, MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes,
         };
         DataContext = _vm;

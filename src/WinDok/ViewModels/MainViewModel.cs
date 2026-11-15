@@ -60,8 +60,11 @@ public sealed class MainViewModel : ObservableObject
     public ICommand EditCommand { get; }
     public ICommand RemoveCommand { get; }
 
-    /// <summary>Shows the add / edit dialog (set by the window); returns the confirmed config or null.</summary>
-    public Func<RadioConfig?, RadioConfig?>? ShowRadioDialog { get; set; }
+    /// <summary>
+    /// Shows the add / edit dialog (set by the window) with the radio's technical details when editing;
+    /// returns the confirmed config or null.
+    /// </summary>
+    public Func<RadioConfig?, string?, RadioConfig?>? ShowRadioDialog { get; set; }
 
     /// <summary>Asks a yes/no question (set by the window).</summary>
     public Func<string, bool>? Confirm { get; set; }
@@ -128,7 +131,7 @@ public sealed class MainViewModel : ObservableObject
 
     private void Add()
     {
-        var config = ShowRadioDialog?.Invoke(null);
+        var config = ShowRadioDialog?.Invoke(null, null);
         if (config is null) return;
         var existing = Radios.FirstOrDefault(r => string.Equals(r.Config.Host, config.Host, StringComparison.OrdinalIgnoreCase));
         if (existing is not null)
@@ -147,7 +150,7 @@ public sealed class MainViewModel : ObservableObject
     private void Edit()
     {
         if (_selected is null) return;
-        var config = ShowRadioDialog?.Invoke(_selected.Config);
+        var config = ShowRadioDialog?.Invoke(_selected.Config, _selected.Details);
         if (config is not null) Replace(_selected, config);
     }
 
