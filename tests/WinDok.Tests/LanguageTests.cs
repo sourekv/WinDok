@@ -66,7 +66,7 @@ public class LanguageTests
                         m is MethodInfo { ReturnType.Name: "String", IsSpecialName: false } mi &&
                         mi.GetParameters().All(p => p.ParameterType == typeof(string) || p.ParameterType == typeof(int)))
             .Select(m => m.Name)
-            .Where(n => !skip.Contains(n) && n is not (nameof(L.Get) or nameof(L.Resolve) or nameof(L.PlayState) or nameof(L.DescribeError)))
+            .Where(n => !skip.Contains(n) && n is not (nameof(L.Get) or nameof(L.Resolve) or nameof(L.PlayState) or nameof(L.DescribeError) or nameof(L.ClockSourceName)))
             .Distinct()
             .ToList();
 
@@ -97,6 +97,7 @@ public class LanguageTests
     {
         // Keys built at run time (L.PlayState, L.Get("NoPresets") …), which the typed-member test cannot see.
         var keys = Enum.GetValues<WinDok.Fsapi.PlayState>().Select(s => "Play." + s)
+            .Concat(new[] { "DAB", "FM", "NETWORK", "NO_UPDATE" }.Select(s => "ClockSource." + s))
             .Concat(new[] { "NoPresets", "NoNavItems", "MenuLanguage", "MenuTheme", "Add", "Save" });
         var dictionary = L.LoadDictionary(L.FallbackCode);
         Assert.DoesNotContain(keys, k => !dictionary.ContainsKey(k));

@@ -45,6 +45,9 @@ public sealed record NavEntry(NavItem Item, ICommand OpenCommand)
     public bool IsFolder => Item.IsFolder;
 }
 
+/// <summary>Clock settings chosen in the clock dialog (null = the radio has no such setting).</summary>
+public sealed record ClockSettings(bool Is24Hour, long Source, int? UtcOffsetSeconds, bool? Dst);
+
 public sealed class EqOption : ObservableObject
 {
     private bool _isSelected;
@@ -84,6 +87,7 @@ public sealed class RadioViewModel : ObservableObject, IDisposable
     private readonly List<string> _navPath = new();
     private int _commandsRunning;
     private bool _canDeletePresets;
+    private bool _hasClock;
 
     public RadioViewModel(RadioConfig config, Action configChanged)
     {
@@ -102,6 +106,9 @@ public sealed class RadioViewModel : ObservableObject, IDisposable
         ShowPresetsCommand = new RelayCommand(_ => SwitchTab(false));
         ShowBrowseCommand = new RelayCommand(_ => SwitchTab(true));
         ReloadListCommand = new RelayCommand(_ => LoadListAsync());
+        SetSleepCommand = new RelayCommand(p => p is int minutes ? RunAsync(() => Radio.SetSleepAsync(minutes * 60)) : Task.CompletedTask,
+            _ => _radio is not null);
+        ClockCommand = new RelayCommand(_ => OpenClockAsync(), _ => _radio is not null && _hasClock);
         NavUpCommand = new RelayCommand(_ => NavigateAsync(() => Radio.GoUpAsync(), () => { if (_navPath.Count > 0) _navPath.RemoveAt(_navPath.Count - 1); }),
             _ => _navPath.Count > 0);
         NavHomeCommand = new RelayCommand(_ => NavigateAsync(() => Radio.GoToRootAsync(), () => _navPath.Clear()));
@@ -156,6 +163,9 @@ public sealed class RadioViewModel : ObservableObject, IDisposable
     }
 
     public RadioConfig Config { get; }
+
+    /// <summary>Shows the clock dialog (set by the main window); returns the chosen settings or null.</summary>
+    public static Func<RadioClock, IReadOnlyList<ClockSource>, ClockSettings?>? ShowClockDialog { get; set; }
 
     /// <summary>Asks a yes/no question (set by the main window); without it nothing is overwritten.</summary>
     public static Func<string, bool>? Confirm { get; set; }
@@ -265,6 +275,50 @@ public sealed class RadioViewModel : ObservableObject, IDisposable
     public bool HasEq => EqOptions.Count > 0;
     public string EqLabel => EqOptions.FirstOrDefault(e => e.Preset.Key == _status.EqPreset)?.Label ?? L.EqNone;
 
+    // ------------------------------------------------------------------ sleep timer and clock
+
+    /// <summary>The radio reports netRemote.sys.sleep.</summary>
+    public bool HasSleep => _status.SleepSeconds >= 0;
+
+    public bool SleepOn => _status.SleepSeconds > 0;
+
+    /// <summary>"Off" or the minutes left, rounded up.</summary>
+    public string SleepText => _status.SleepSeconds > 0 ? L.SleepMinutes((_status.SleepSeconds + 59) / 60) : L.SleepOff;
+
+    /// <summary>Parameter: minutes (int), 0 switches the timer off.</summary>
+    public ICommand SetSleepCommand { get; }
+
+    /// <summary>The radio has netRemote.sys.clock.*.</summary>
+    public bool HasClock => _hasClock;
+
+    public ICommand ClockCommand { get; }
+
+    /// <summary>Reads the clock, shows the dialog and sends only the settings that changed.</summary>
+    private async Task OpenClockAsync()
+    {
+        if (_radio is null) return;
+        RadioClock? clock;
+        IReadOnlyList<ClockSource> sources;
+        try
+        {
+            clock = await _radio.GetClockAsync();
+            sources = await _radio.GetClockSourcesAsync();
+        }
+        catch (Exception ex)
+        {
+            Fail(ex);
+            return;
+        }
+        if (clock is null || ShowClockDialog?.Invoke(clock, sources) is not { } chosen) return;
+        await RunAsync(async () =>
+        {
+            if (chosen.Is24Hour != clock.Is24Hour) await Radio.SetClock24HourAsync(chosen.Is24Hour);
+            if (chosen.Source >= 0 && chosen.Source != clock.Source) await Radio.SetClockSourceAsync(chosen.Source);
+            if (chosen.UtcOffsetSeconds is { } offset && offset != clock.UtcOffsetSeconds) await Radio.SetUtcOffsetAsync(offset);
+            if (chosen.Dst is { } dst && dst != clock.Dst) await Radio.SetDstAsync(dst);
+        }, poll: false);
+    }
+
     // ------------------------------------------------------------------ presets and browsing
 
     public ObservableCollection<PresetEntry> Presets { get; } = new();
@@ -348,6 +402,15 @@ public sealed class RadioViewModel : ObservableObject, IDisposable
             OnPropertyChanged(nameof(HasEq));
 
             _canDeletePresets = await _radio.SupportsPresetDeleteAsync();
+            try
+            {
+                _hasClock = await _radio.GetClockAsync() is not null;
+            }
+            catch (FsapiException)
+            {
+                _hasClock = false; // no clock nodes: the clock button stays hidden
+            }
+            OnPropertyChanged(nameof(HasClock));
 
             _connected = true;
             _mode = -1;
@@ -425,6 +488,7 @@ public sealed class RadioViewModel : ObservableObject, IDisposable
                      nameof(Power), nameof(ShowPlayer), nameof(ShowStandby), nameof(Subtitle), nameof(NowName), nameof(NowText),
                      nameof(NowDetail), nameof(StateText), nameof(IsPlaying), nameof(PlayGlyph), nameof(HasProgress),
                      nameof(ProgressMax), nameof(Progress), nameof(ProgressText), nameof(Muted), nameof(MuteGlyph), nameof(EqLabel),
+                     nameof(HasSleep), nameof(SleepOn), nameof(SleepText),
                  })
             OnPropertyChanged(name);
     }

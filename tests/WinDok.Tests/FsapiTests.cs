@@ -287,4 +287,67 @@ public sealed class FsapiTests : IDisposable
         await _radio.SetEqPresetAsync(rock.Key);
         Assert.Equal(rock.Key, (await _radio.GetStatusAsync()).EqPreset);
     }
+
+    [Fact]
+    public async Task SleepTimer_IsSetReadAndSwitchedOff()
+    {
+        Assert.Equal(0, (await _radio.GetStatusAsync()).SleepSeconds);
+        await _radio.SetSleepAsync(30 * 60);
+        var left = (await _radio.GetStatusAsync()).SleepSeconds;
+        Assert.InRange(left, 30 * 60 - 5, 30 * 60);
+        await _radio.SetSleepAsync(0);
+        Assert.Equal(0, _server.SleepSeconds);
+    }
+
+    [Fact]
+    public async Task SleepTimer_PutsRadioIntoStandby()
+    {
+        await _radio.SetSleepAsync(1);
+        await Task.Delay(1300);
+        Assert.False((await _radio.GetStatusAsync()).Power);
+    }
+
+    [Fact]
+    public async Task Clock_IsReadAndSet()
+    {
+        var clock = await _radio.GetClockAsync();
+        Assert.NotNull(clock);
+        Assert.True(clock!.Is24Hour);
+        Assert.Equal(3600, clock.UtcOffsetSeconds);
+        Assert.False(clock.Dst);
+        Assert.NotNull(clock.LocalTime);
+        Assert.InRange((clock.LocalTime!.Value - DateTime.UtcNow.AddHours(1)).Duration().TotalSeconds, 0, 5);
+
+        var sources = await _radio.GetClockSourcesAsync();
+        Assert.Equal(new[] { "DAB", "FM", "NETWORK", "NO_UPDATE" }, sources.Select(s => s.Id));
+        Assert.Equal(sources.Single(s => s.Id == "NETWORK").Key, clock.Source);
+
+        await _radio.SetClock24HourAsync(false);
+        await _radio.SetClockSourceAsync(sources.Single(s => s.Id == "DAB").Key);
+        await _radio.SetUtcOffsetAsync(-5 * 3600);
+        await _radio.SetDstAsync(true);
+        clock = await _radio.GetClockAsync();
+        Assert.False(clock!.Is24Hour);
+        Assert.Equal(0, clock.Source);
+        Assert.Equal(-5 * 3600, clock.UtcOffsetSeconds);
+        Assert.True(clock.Dst);
+        Assert.Equal(-18000, _server.UtcOffset);
+    }
+
+    [Fact]
+    public async Task Clock_IsNull_AndSleepMissing_WithoutClock()
+    {
+        _server.ClockSupported = false;
+        Assert.Null(await _radio.GetClockAsync());
+        Assert.Empty(await _radio.GetClockSourcesAsync());
+        Assert.Equal(-1, (await _radio.GetStatusAsync()).SleepSeconds);
+    }
+
+    [Theory]
+    [InlineData("20261115", "120545", "2026-11-15T12:05:45")]
+    [InlineData("20261115", "", null)]
+    [InlineData("2026111", "120545", null)]
+    public void ParseClock_ReadsRadioFormat(string date, string time, string? expected) =>
+        Assert.Equal(expected is null ? null : DateTime.Parse(expected, System.Globalization.CultureInfo.InvariantCulture),
+            Radio.ParseClock(date, time));
 }

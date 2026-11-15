@@ -35,6 +35,15 @@ public static class Nodes
     public const string SelectPreset = "netRemote.nav.action.selectPreset";
     public const string AddPreset = "netRemote.play.addPreset";
     public const string DeletePreset = "netRemote.nav.preset.delete";
+
+    public const string Sleep = "netRemote.sys.sleep";
+    public const string ClockTime = "netRemote.sys.clock.localTime";
+    public const string ClockDate = "netRemote.sys.clock.localDate";
+    public const string ClockMode = "netRemote.sys.clock.mode";
+    public const string ClockSource = "netRemote.sys.clock.source";
+    public const string ClockSources = "netRemote.sys.caps.clockSourceList";
+    public const string ClockUtcOffset = "netRemote.sys.clock.utcOffset";
+    public const string ClockDst = "netRemote.sys.clock.dst";
 }
 
 /// <summary>netRemote.play.status</summary>
@@ -105,6 +114,31 @@ public sealed record RadioStatus
     public TimeSpan Duration { get; init; }
     public TimeSpan Position { get; init; }
     public long EqPreset { get; init; } = -1;
+
+    /// <summary>Seconds until the sleep timer puts the radio into standby; 0 = off, -1 = no sleep timer.</summary>
+    public int SleepSeconds { get; init; } = -1;
+}
+
+/// <summary>One entry of netRemote.sys.caps.clockSourceList (DAB, FM, NETWORK, NO_UPDATE…).</summary>
+public sealed record ClockSource(long Key, string Id);
+
+/// <summary>Clock of the radio (netRemote.sys.clock.*).</summary>
+public sealed record RadioClock
+{
+    /// <summary>Local date and time of the radio, or null when it did not report a valid one.</summary>
+    public DateTime? LocalTime { get; init; }
+
+    /// <summary>netRemote.sys.clock.mode: 1 = 24-hour, 0 = 12-hour display.</summary>
+    public bool Is24Hour { get; init; } = true;
+
+    /// <summary>Key of the time source (see <see cref="ClockSource"/>), -1 when unknown.</summary>
+    public long Source { get; init; } = -1;
+
+    /// <summary>Offset of the radio's time zone from UTC in seconds, or null when the radio has no such setting.</summary>
+    public int? UtcOffsetSeconds { get; init; }
+
+    /// <summary>Daylight saving time (one hour added), or null when the radio has no such setting.</summary>
+    public bool? Dst { get; init; }
 }
 
 public sealed record RadioInfo(string FriendlyName, string Version, string RadioId, int VolumeSteps);
@@ -119,7 +153,12 @@ public sealed class Radio : IDisposable
     {
         Nodes.Power, Nodes.Mode, Nodes.Volume, Nodes.Mute, Nodes.PlayStatus,
         Nodes.InfoName, Nodes.InfoText, Nodes.InfoArtist, Nodes.InfoAlbum, Nodes.InfoGraphic,
-        Nodes.InfoDuration, Nodes.PlayPosition, Nodes.EqPreset,
+        Nodes.InfoDuration, Nodes.PlayPosition, Nodes.EqPreset, Nodes.Sleep,
+    };
+
+    private static readonly string[] ClockNodes =
+    {
+        Nodes.ClockTime, Nodes.ClockDate, Nodes.ClockMode, Nodes.ClockSource, Nodes.ClockUtcOffset, Nodes.ClockDst,
     };
 
     /// <summary>Mode in which navigation was last switched on (it switches off on every mode change).</summary>
@@ -166,6 +205,7 @@ public sealed class Radio : IDisposable
             Duration = TimeSpan.FromMilliseconds(Get(v, Nodes.InfoDuration).Number),
             Position = TimeSpan.FromMilliseconds(Get(v, Nodes.PlayPosition).Number),
             EqPreset = v.TryGetValue(Nodes.EqPreset, out var eq) ? eq.Number : -1,
+            SleepSeconds = v.TryGetValue(Nodes.Sleep, out var sleep) ? (int)Math.Max(0, sleep.Number) : -1,
         };
     }
 
@@ -201,6 +241,53 @@ public sealed class Radio : IDisposable
     }
 
     public Task SetEqPresetAsync(long key, CancellationToken ct = default) => Client.SetAsync(Nodes.EqPreset, key, ct);
+
+    // ------------------------------------------------------------------ sleep timer and clock
+
+    /// <summary>Starts the sleep timer: standby after <paramref name="seconds"/>; 0 switches it off.</summary>
+    public Task SetSleepAsync(int seconds, CancellationToken ct = default) => Client.SetAsync(Nodes.Sleep, Math.Max(0, seconds), ct);
+
+    /// <summary>The radio's clock, or null when the radio has none (no netRemote.sys.clock.localTime).</summary>
+    public async Task<RadioClock?> GetClockAsync(CancellationToken ct = default)
+    {
+        var v = await Client.GetMultipleAsync(ClockNodes, ct).ConfigureAwait(false);
+        if (!v.ContainsKey(Nodes.ClockTime)) return null;
+        return new RadioClock
+        {
+            LocalTime = ParseClock(Get(v, Nodes.ClockDate).Text, Get(v, Nodes.ClockTime).Text),
+            Is24Hour = !v.TryGetValue(Nodes.ClockMode, out var mode) || mode.Number != 0,
+            Source = v.TryGetValue(Nodes.ClockSource, out var source) ? source.Number : -1,
+            UtcOffsetSeconds = v.TryGetValue(Nodes.ClockUtcOffset, out var offset) ? (int)offset.Number : null,
+            Dst = v.TryGetValue(Nodes.ClockDst, out var dst) ? dst.Flag : null,
+        };
+    }
+
+    /// <summary>"20261115" + "120545" → local date and time; null when either is missing or invalid.</summary>
+    public static DateTime? ParseClock(string date, string time) =>
+        DateTime.TryParseExact(date.Trim() + time.Trim(), "yyyyMMddHHmmss", System.Globalization.CultureInfo.InvariantCulture,
+            System.Globalization.DateTimeStyles.None, out var t) ? t : null;
+
+    /// <summary>Where the radio takes its time from; empty when the radio does not list the choices.</summary>
+    public async Task<IReadOnlyList<ClockSource>> GetClockSourcesAsync(CancellationToken ct = default)
+    {
+        try
+        {
+            var items = await Client.ListAsync(Nodes.ClockSources, ct: ct).ConfigureAwait(false);
+            return items.Select(i => new ClockSource(i.Key, i.Text("source"))).Where(s => s.Id.Length > 0).ToList();
+        }
+        catch (FsapiException ex) when (ex.HttpStatus is null)
+        {
+            return Array.Empty<ClockSource>();
+        }
+    }
+
+    public Task SetClock24HourAsync(bool on, CancellationToken ct = default) => Client.SetAsync(Nodes.ClockMode, on ? 1 : 0, ct);
+
+    public Task SetClockSourceAsync(long key, CancellationToken ct = default) => Client.SetAsync(Nodes.ClockSource, key, ct);
+
+    public Task SetUtcOffsetAsync(int seconds, CancellationToken ct = default) => Client.SetAsync(Nodes.ClockUtcOffset, seconds, ct);
+
+    public Task SetDstAsync(bool on, CancellationToken ct = default) => Client.SetAsync(Nodes.ClockDst, on ? 1 : 0, ct);
 
     // ------------------------------------------------------------------ playback
 

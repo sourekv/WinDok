@@ -1,6 +1,6 @@
 # WinDok – Functional Specification
 
-Version 0.3.3 · Windows 10/11 desktop application for remote control of internet radios with a Frontier Silicon chip.
+Version 0.4.0 · Windows 10/11 desktop application for remote control of internet radios with a Frontier Silicon chip.
 
 This document describes **what** the app does from the user's point of view. How it is built is in [TECHNICAL.md](TECHNICAL.md). UI texts are quoted from the English dictionary (`en.json`); the Czech texts are equivalent.
 
@@ -13,11 +13,12 @@ WinDok lets one Windows user control internet radios and smart speakers in the h
 - show what is playing and control playback,
 - set volume, mute and the equalizer,
 - play, store and delete presets,
-- browse the radio's menus (stations, podcasts, media server) and play items from them.
+- browse the radio's menus (stations, podcasts, media server) and play items from them,
+- set the sleep timer, and show and set the radio's clock.
 
 Everything runs over plain HTTP from the PC to the radio on the local network. There is no cloud service, account or vendor server.
 
-**Out of scope:** multiroom (grouping speakers), clock, alarms and the sleep timer, radio setup (Wi-Fi, firmware update, factory reset), Spotify account linking, DAB/FM details (signal, frequency, scanning), searching in the browser, reordering presets, control from outside the home network, and radios without FSAPI (e.g. Sonos, Chromecast-only devices).
+**Out of scope:** multiroom (grouping speakers), alarms, radio setup (Wi-Fi, firmware update, factory reset), Spotify account linking, DAB/FM details (signal, frequency, scanning), searching in the browser, reordering presets (planned, see [ROADMAP.md](ROADMAP.md)), control from outside the home network, and radios without FSAPI (e.g. Sonos, Chromecast-only devices).
 
 ## 2. Platform and distribution
 
@@ -53,7 +54,7 @@ With no radio selected: the title *Select or add a radio* and a short explanatio
 
 With a radio selected, from top to bottom:
 
-1. **Header**: picture (64 px), the radio name (22 pt) and under it the state (*Connecting…* / *Unavailable*) if any. Hovering over the picture or the name shows the details (section 3.4). On the right: ✎ *Edit (name, address, PIN)*, 🗑 *Remove* and the round **power** button *Turn on / off* (accent when the radio is on).
+1. **Header**: picture (64 px), the radio name (22 pt) and under it the state (*Connecting…* / *Unavailable*) if any. Hovering over the picture or the name shows the details (section 3.4). On the right: 🕒 *Radio clock* (section 8.3; only on radios with a clock), ✎ *Edit (name, address, PIN)*, 🗑 *Remove* and the round **power** button *Turn on / off* (accent when the radio is on).
 2. **Error line**: the last error in words (section 11); it disappears after the next successful request.
 3. **Standby panel** (radio reachable and in standby): *The radio is in standby*, *Turn it on with the power button at the top right.* Nothing else is shown.
 4. When the radio is on:
@@ -128,11 +129,12 @@ Title *Add radio* or *Edit radio*. Fields:
 
 **Remove** asks *Remove the radio “{name}” from the list?* and also deletes its cached picture. The radio itself is not changed.
 
-## 7. Volume and equalizer
+## 7. Volume, equalizer and sleep timer
 
 - **Mute** button (speaker icon; crossed out when muted).
 - **Slider** from 0 to the radio's maximum (the radio reports its number of steps, typically 20–32). The value is shown next to it. Changes are sent while dragging, about every 150 ms. The radio's own value does not overwrite the slider for 3 s after a change, so it does not jump back.
 - **Equalizer {preset}**: a drop-down menu of the radio's EQ presets (e.g. *Normal*, *Flat*, *Jazz*, *Rock*, *Movie*, *Classic*, *Pop*, *News*, *My EQ*), with the current one ticked. Hidden on radios without EQ presets.
+- **Sleep** button (moon icon): *Off*, or the minutes left (rounded up, e.g. *25 min*); highlighted while the timer runs. Its menu: *Turn off* (only while running), *15 min*, *30 min*, *45 min*, *60 min*, *90 min*. When the time is up the radio goes into standby. The timer runs on the radio, so it also works when WinDok is closed, and a timer set on the radio itself shows here too. Hidden on radios without a sleep timer.
 
 ## 8. Presets and browsing
 
@@ -154,6 +156,20 @@ Two tabs: **Presets** and **Browse**. On the right: ⟳ *Reload*; for *Browse* a
 - *Up one level* and *Back to top* move around.
 - A source with nothing to browse shows *Nothing to browse here.*
 
+### 8.3 Radio clock
+
+The 🕒 button in the header opens the *Radio clock* dialog. The button is shown only on radios that report a clock.
+
+- **TIME ON THE RADIO**: the radio's time (large, with seconds) and its date in words, read when the dialog opens and then ticking. The time follows the format switch below as a preview.
+- *24-hour clock*: switch; off = 12-hour clock on the radio's display.
+- *Daylight saving time (+1 hour)*: switch.
+- *Time update*: where the radio takes its time from. Choices come from the radio, e.g. *From DAB*, *From FM (RDS)*, *From the internet*, *No update*.
+- *Time zone*: UTC offset, every half hour from UTC−12:00 to UTC+14:00 plus UTC+05:45, +08:45 and +12:45. The radio's own value is always in the list.
+- Hint: *The radio sets its time itself from the chosen source. Changes are sent to the radio when you click Save.*
+- **Save** sends only the settings that changed; **Cancel** / Esc sends nothing.
+
+Settings the radio does not have are hidden. Setting the time by hand is not offered: the radio sets it from the chosen source.
+
 ## 9. Languages
 
 - Czech and English. The default is the Windows display language, or English if it is not supported.
@@ -166,7 +182,7 @@ Two tabs: **Presets** and **Browse**. On the right: ⟳ *Reload*; for *Browse* a
 
 ## 11. State, refresh and errors
 
-- Only the selected radio is connected and refreshed, every 2 s. Other radios in the list are not contacted, apart from the picture and the details at start (section 3.4).
+- Only the selected radio is connected and refreshed, every 2 s (including the sleep timer). Other radios in the list are not contacted, apart from the picture and the details at start (section 3.4).
 - After every command the state is read again at once.
 - Errors are shown in words in the error line:
 

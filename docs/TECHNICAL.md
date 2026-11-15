@@ -1,6 +1,6 @@
 # WinDok – Technical Documentation
 
-Version 0.3.3. This document explains how WinDok is built and how it talks to the radios. What the app does for the user is in [SPECIFICATION.md](SPECIFICATION.md).
+Version 0.4.0. This document explains how WinDok is built and how it talks to the radios. What the app does for the user is in [SPECIFICATION.md](SPECIFICATION.md).
 
 ## 1. Overview
 
@@ -84,6 +84,12 @@ HTTP status codes: **403** = wrong PIN; **404** on a request with `sid` = the se
 | | `netRemote.nav.list`, `netRemote.nav.depth` | items of the current folder (`name`, `type`); depth |
 | | `netRemote.nav.action.navigate` | open folder by key; `0xFFFFFFFF` = up |
 | | `netRemote.nav.action.selectItem` | play an item |
+| Sleep | `netRemote.sys.sleep` | seconds until standby; 0 = off; SET starts or stops the timer |
+| Clock | `netRemote.sys.clock.localTime`, `.localDate` | `HHMMSS`, `YYYYMMDD` (`c8_array`) |
+| | `netRemote.sys.clock.mode` | 1 = 24-hour, 0 = 12-hour |
+| | `netRemote.sys.clock.source`, `netRemote.sys.caps.clockSourceList` | time source; list (`source`: DAB, FM, NETWORK, NO_UPDATE) |
+| | `netRemote.sys.clock.utcOffset` | seconds (`s32`) |
+| | `netRemote.sys.clock.dst` | 0 / 1 |
 | Presets | `netRemote.nav.presets` | list of the current source (`name`), key = slot (0-based) |
 | | `netRemote.nav.action.selectPreset` | play slot |
 | | `netRemote.play.addPreset` | store the playing station into slot (overwrites) |
@@ -112,7 +118,7 @@ Requests that need no state (`GET` of info nodes) also work with `?pin=` and no 
 | No `volumeSteps` | 21 steps assumed |
 | Pause refused on live streams | `TogglePlayAsync` sends stop instead |
 
-**Feature detection by GET.** Action nodes such as `nav.preset.delete` or `play.addPreset` answer a `GET` with some value when they exist. Only `FS_NODE_DOES_NOT_EXIST` means "not supported"; any other FSAPI status counts as supported (`Radio.SupportsPresetDeleteAsync`).
+**Feature detection by GET.** Action nodes such as `nav.preset.delete` or `play.addPreset` answer a `GET` with some value when they exist. Only `FS_NODE_DOES_NOT_EXIST` means "not supported"; any other FSAPI status counts as supported (`Radio.SupportsPresetDeleteAsync`). This does not work for **list** nodes (`nav.presets`, `sys.caps.validModes`…): they answer a `GET` with `FS_NODE_DOES_NOT_EXIST` even when they exist, so probe them with `LIST_GET_NEXT`.
 
 ## 3. Discovery (`RadioDiscovery`)
 
@@ -179,11 +185,12 @@ Dispose()    ─► timer stopped, list loads cancelled, FsapiClient disposed
 2. `GetModesAsync` → source buttons (selectable ones only).
 3. `GetEqPresetsAsync` → EQ menu (errors mean "no EQ").
 4. `SupportsPresetDeleteAsync`.
-5. The first `PollAsync`.
+5. `GetClockAsync` → `HasClock` (the clock button). A radio without `clock.localTime` has no clock.
+6. The first `PollAsync`.
 
 Any failure leaves the radio not connected; the next tick tries again.
 
-**PollAsync** reads the 13 status nodes in one `GET_MULTIPLE` (`Radio.GetStatusAsync`; a missing `power` counts as a failure) and applies them:
+**PollAsync** reads the 14 status nodes (including `sys.sleep`) in one `GET_MULTIPLE` (`Radio.GetStatusAsync`; a missing `power` counts as a failure) and applies them:
 
 - source and EQ highlight, now-playing texts, state, progress;
 - volume, except within 3 s of the user's own change (`_volumeHoldUntil`), so the slider does not jump back;
@@ -197,6 +204,10 @@ Overlapping polls are skipped (`_polling`).
 **Online / offline.** `Fail` shows the error text. Only transport errors (anything that is not an `FsapiException` without an HTTP status) set `IsOnline = false`. An FSAPI refusal keeps the radio online.
 
 **Lists.** `LoadListAsync` loads the open tab. A version counter (`_listVersion`) drops results of an older load when the user switched tab or source meanwhile. An FSAPI error on the list means "this source has none", not a failure. Folder navigation calls `Radio.OpenFolderAsync` / `GoUpAsync` / `GoToRootAsync`, keeps the path of names locally, and reloads the list.
+
+**Sleep timer.** `HasSleep` / `SleepText` come from `RadioStatus.SleepSeconds` (−1 when the node is missing, so the button hides). The menu sends `SET sys.sleep = minutes × 60`; *Turn off* sends 0.
+
+**Clock.** `OpenClockAsync` reads `GetClockAsync` and `GetClockSourcesAsync` fresh, shows `ClockDialog` through the static `ShowClockDialog` (set by the window), and sends only the values that differ from what it read. The dialog ticks the time locally from the value read (no polling while it is open).
 
 **Presets.**
 
@@ -274,7 +285,7 @@ Saving writes `settings.json.tmp` and then moves it over the file, so a crash ca
 | Area | What is checked |
 |---|---|
 | Client | session creation, wrong PIN (403), session takeover → new session, retry, `GET_MULTIPLE` and the fallback without it, paged lists, URL building |
-| Radio | info, status, power, modes, volume, mute, EQ, play/pause/stop/next, pause → stop fallback, presets (list, select, store, delete supported / unsupported), browsing (open, up, root, play), navigation after a source change on the radio |
+| Radio | info, status, power, modes, volume, mute, EQ, sleep timer (set, read, off, standby when it runs out), clock (read, set every setting, radio without a clock, date/time parsing), play/pause/stop/next, pause → stop fallback, presets (list, select, store, delete supported / unsupported), browsing (open, up, root, play), navigation after a source change on the radio |
 | Discovery | address check (`/devices`, FSAPI answer, other HTTP servers rejected); identity read without a session. The SSDP part is verified manually against the simulator and real radios. |
 | Languages | same keys and placeholders in all dictionaries, every typed `L` member and every key used in XAML and code exists, composed keys exist, language resolution order |
 
@@ -292,15 +303,17 @@ Each test starts its own `FakeRadioServer` on a unique free port (avoids reuse i
 
 Test hooks: `StealSession()` (simulates another controller), `ChangeModeLocally()` (source change on the radio), `Log` (requests received).
 
-Command-line options: `--pin`, `--name`, `--no-multiple`, `--no-preset-delete`, `--no-ssdp`.
+It also simulates the clock (local time from UTC + offset + DST, mode, source list, offset, DST) and the sleep timer, which puts the radio into standby when it runs out.
+
+Command-line options: `--pin`, `--name`, `--no-multiple`, `--no-preset-delete`, `--no-clock`, `--no-ssdp`.
 
 ### 8.3 FsapiCli
 
-`scan`, `ssdp`, `info`, `icon`, `status`, `modes`, `presets`, `nav`, `eq`, `get`, `list`, `set` against any host, with `--pin`. Use it to see what a specific radio really sends before changing the app.
+`scan`, `ssdp`, `info`, `icon`, `status`, `modes`, `presets`, `nav`, `eq`, `clock`, `get`, `list`, `set` against any host, with `--pin`. Use it to see what a specific radio really sends before changing the app.
 
 ### 8.4 Real hardware verified
 
-Two Hama radios on FS2026 firmware, V2.11.12c (DIR3600MBT) and V2.14.20c: discovery over Wi-Fi, power, sources, volume, presets (play, store), icons, and the identity read without a session. Neither has `nav.preset.delete`.
+Two Hama radios on FS2026 firmware, V2.11.12c (DIR3600MBT) and V2.14.20c: discovery over Wi-Fi, power, sources, volume, presets (play, store), icons, the identity read without a session, and reading the clock (24 h, source FM, UTC+1, sleep timer present). Neither has `nav.preset.delete`, `nav.preset.swap.*` or `sys.alarm.*`. Changing the clock settings and the sleep timer has been verified on the simulator only.
 
 ## 9. Build and release
 
@@ -318,9 +331,9 @@ Environment variables for testing (never saved): `WINDOK_SETTINGS`, `WINDOK_LANG
 
 | Feature | Starting point |
 |---|---|
-| Reorder presets | `netRemote.nav.preset.swap.index1` / `.index2` / `.swap` (names known, not verified on hardware) |
+| Reorder presets | see ROADMAP.md |
 | Push updates | `GET_NOTIFIES?sid=…` long poll instead of the 2 s timer; it needs a session, so it competes with phone apps |
-| Sleep timer, alarms, clock | `netRemote.sys.sleep`, `netRemote.sys.alarm.*`, `netRemote.sys.clock.*` |
+| Alarms | `netRemote.sys.alarm.*` (not on the tested radios, see ROADMAP.md) |
 | Multiroom | `netRemote.multiroom.*` (group membership, client volumes) |
 | Search in browse | `netRemote.nav.searchTerm` on items of type 2 (search directory) |
 | DAB / FM details | `netRemote.play.serviceIds.*`, `netRemote.play.frequency`, `netRemote.nav.action.dabScan` |

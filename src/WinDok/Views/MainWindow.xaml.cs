@@ -22,6 +22,7 @@ public partial class MainWindow : Window
         };
         DataContext = _vm;
         RadioViewModel.Confirm = _vm.Confirm;
+        RadioViewModel.ShowClockDialog = (clock, sources) => ClockDialog.Show(this, clock, sources);
         // First start: look for radios right away.
         Loaded += async (_, _) => { if (!_vm.HasRadios) await _vm.ScanAsync(); };
     }
@@ -71,6 +72,24 @@ public partial class MainWindow : Window
         App.Settings.Language = code;
         App.SaveSettings();
         L.Current = L.Resolve(code);
+    }
+
+    /// <summary>Sleep button: off, or standby after 15 to 90 minutes.</summary>
+    private void SleepButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (_vm.Selected is not { } radio) return;
+        var menu = new ContextMenu { PlacementTarget = SleepButton, Placement = PlacementMode.Bottom };
+        var off = new MenuItem { Header = L.SleepTurnOff, IsEnabled = radio.SleepOn };
+        off.Click += (_, _) => radio.SetSleepCommand.Execute(0);
+        menu.Items.Add(off);
+        menu.Items.Add(new Separator());
+        foreach (var minutes in new[] { 15, 30, 45, 60, 90 })
+        {
+            var item = new MenuItem { Header = L.SleepMinutes(minutes) };
+            item.Click += (_, _) => radio.SetSleepCommand.Execute(minutes);
+            menu.Items.Add(item);
+        }
+        menu.IsOpen = true;
     }
 
     /// <summary>EQ button: menu of the radio's equalizer presets.</summary>

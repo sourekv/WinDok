@@ -183,6 +183,8 @@
                     </StackPanel>
                     </StackPanel>
                     <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                        <Button Style="{StaticResource IconButton}" Content="&#xE823;" ToolTip="{loc:T ClockTip}" AutomationProperties.Name="{loc:T ClockTip}"
+                                Command="{Binding ClockCommand}" Visibility="{Binding HasClock, Converter={StaticResource BoolToVis}}"/>
                         <Button Style="{StaticResource IconButton}" Content="&#xE70F;" ToolTip="{loc:T EditTip}" AutomationProperties.Name="{loc:T EditTip}"
                                 Command="{Binding DataContext.EditCommand, RelativeSource={RelativeSource AncestorType=Window}}"/>
                         <Button Style="{StaticResource IconButton}" Content="&#xE74D;" ToolTip="{loc:T RemoveTip}" AutomationProperties.Name="{loc:T RemoveTip}"
@@ -292,6 +294,7 @@
                                     <ColumnDefinition Width="*"/>
                                     <ColumnDefinition Width="44"/>
                                     <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="Auto"/>
                                 </Grid.ColumnDefinitions>
                                 <Button Style="{StaticResource RoundButton}" Width="38" Height="38" FontSize="15"
                                         Content="{Binding MuteGlyph}" Tag="{Binding Muted}" Command="{Binding MuteCommand}"
@@ -307,6 +310,26 @@
                                     <StackPanel Orientation="Horizontal">
                                         <TextBlock Text="{loc:T EqLabel}" Foreground="{DynamicResource MutedBrush}" Margin="0,0,6,0"/>
                                         <TextBlock Text="{Binding EqLabel}" FontWeight="SemiBold"/>
+                                        <TextBlock Text="&#xE70D;" FontFamily="{StaticResource IconFont}" FontSize="10" Margin="8,0,0,0" VerticalAlignment="Center"/>
+                                    </StackPanel>
+                                </Button>
+                                <Button x:Name="SleepButton" Grid.Column="4" Margin="8,0,0,0" Click="SleepButton_Click"
+                                        ToolTip="{loc:T SleepTip}" AutomationProperties.Name="{loc:T SleepLabel}"
+                                        Visibility="{Binding HasSleep, Converter={StaticResource BoolToVis}}">
+                                    <Button.Style>
+                                        <Style TargetType="Button" BasedOn="{StaticResource FlatButton}">
+                                            <Setter Property="Background" Value="{DynamicResource PowerOffBrush}"/>
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding SleepOn}" Value="True">
+                                                    <Setter Property="Background" Value="{DynamicResource AccentBrush}"/>
+                                                    <Setter Property="Foreground" Value="{DynamicResource AccentTextBrush}"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Button.Style>
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="&#xE708;" FontFamily="{StaticResource IconFont}" FontSize="13" Margin="0,0,7,0" VerticalAlignment="Center"/>
+                                        <TextBlock Text="{Binding SleepText}" FontWeight="SemiBold"/>
                                         <TextBlock Text="&#xE70D;" FontFamily="{StaticResource IconFont}" FontSize="10" Margin="8,0,0,0" VerticalAlignment="Center"/>
                                     </StackPanel>
                                 </Button>

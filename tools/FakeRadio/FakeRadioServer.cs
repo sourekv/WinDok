@@ -38,9 +38,17 @@ public sealed class FakeRadioServer : IDisposable
     private long _duration;
     private long _positionMs;
     private DateTime _positionAt = DateTime.UtcNow;
+    private DateTime? _sleepUntil;
+    private bool _clock24 = true;
+    private int _clockSource = 2; // NETWORK
+    private int _utcOffset = 3600;
+    private bool _dst;
+    private static readonly string[] ClockSourceIds = { "DAB", "FM", "NETWORK", "NO_UPDATE" };
 
-    public FakeRadioServer(int port, string pin = "1234", string name = "Fake Radio", bool getMultiple = true, bool presetDelete = true)
+    public FakeRadioServer(int port, string pin = "1234", string name = "Fake Radio", bool getMultiple = true, bool presetDelete = true,
+        bool clock = true)
     {
+        ClockSupported = clock;
         Port = port;
         Pin = pin;
         FriendlyName = name;
@@ -57,7 +65,20 @@ public sealed class FakeRadioServer : IDisposable
 
     /// <summary>Newer firmware has netRemote.nav.preset.delete; older firmware does not know the node.</summary>
     public bool PresetDeleteSupported { get; set; }
+    /// <summary>netRemote.sys.clock.* and netRemote.sys.sleep; radios without a clock do not know them.</summary>
+    public bool ClockSupported { get; set; }
+
     public Uri BaseUrl => new($"http://localhost:{Port}/");
+
+    public bool Clock24Hour { get { lock (_lock) return _clock24; } }
+    public int ClockSource { get { lock (_lock) return _clockSource; } }
+    public int UtcOffset { get { lock (_lock) return _utcOffset; } }
+    public bool Dst { get { lock (_lock) return _dst; } }
+
+    /// <summary>Seconds left on the sleep timer (0 = off).</summary>
+    public int SleepSeconds { get { lock (_lock) return SleepLeft(); } }
+
+    private int SleepLeft() => _sleepUntil is { } until ? (int)Math.Max(0, Math.Ceiling((until - DateTime.UtcNow).TotalSeconds)) : 0;
 
     /// <summary>All requests received (path and query), for tests.</summary>
     public List<string> Log { get; } = new();
@@ -281,6 +302,13 @@ public sealed class FakeRadioServer : IDisposable
             case "netremote.sys.audio.volume": return (ok, U8(_volume));
             case "netremote.sys.audio.mute": return (ok, U8(_mute ? 1 : 0));
             case "netremote.sys.audio.eqpreset": return (ok, U8(_eq));
+            case "netremote.sys.sleep" when ClockSupported: return (ok, U32(SleepLeft()));
+            case "netremote.sys.clock.localtime" when ClockSupported: return (ok, Str(RadioNow().ToString("HHmmss", CultureInfo.InvariantCulture)));
+            case "netremote.sys.clock.localdate" when ClockSupported: return (ok, Str(RadioNow().ToString("yyyyMMdd", CultureInfo.InvariantCulture)));
+            case "netremote.sys.clock.mode" when ClockSupported: return (ok, U8(_clock24 ? 1 : 0));
+            case "netremote.sys.clock.source" when ClockSupported: return (ok, U8(_clockSource));
+            case "netremote.sys.clock.utcoffset" when ClockSupported: return (ok, $"<s32>{_utcOffset}</s32>");
+            case "netremote.sys.clock.dst" when ClockSupported: return (ok, U8(_dst ? 1 : 0));
             case "netremote.play.status": return (ok, U8(_power ? _playStatus : 0));
             case "netremote.play.info.name": return (ok, Str(_power ? _name : ""));
             case "netremote.play.info.text": return (ok, Str(_power ? _text : ""));
@@ -327,6 +355,24 @@ public sealed class FakeRadioServer : IDisposable
                 return "FS_OK";
             case "netremote.play.control":
                 return Control((int)n);
+            case "netremote.sys.sleep" when ClockSupported:
+                if (n < 0) return "FS_FAIL";
+                _sleepUntil = n == 0 ? null : DateTime.UtcNow.AddSeconds(n);
+                return "FS_OK";
+            case "netremote.sys.clock.mode" when ClockSupported:
+                _clock24 = n != 0;
+                return "FS_OK";
+            case "netremote.sys.clock.source" when ClockSupported:
+                if (n < 0 || n >= ClockSourceIds.Length) return "FS_FAIL";
+                _clockSource = (int)n;
+                return "FS_OK";
+            case "netremote.sys.clock.utcoffset" when ClockSupported:
+                if (n < -12 * 3600 || n > 14 * 3600) return "FS_FAIL";
+                _utcOffset = (int)n;
+                return "FS_OK";
+            case "netremote.sys.clock.dst" when ClockSupported:
+                _dst = n != 0;
+                return "FS_OK";
             case "netremote.play.addpreset":
                 return AddPreset(n);
             case "netremote.nav.preset.delete" when PresetDeleteSupported:
@@ -421,6 +467,9 @@ public sealed class FakeRadioServer : IDisposable
             case "netremote.sys.caps.validmodes":
                 items = _modes.Select((m, i) => ((long)i,
                     $"<field name=\"id\">{Str(m.Id)}</field><field name=\"selectable\">{U8(m.Selectable ? 1 : 0)}</field><field name=\"label\">{Str(m.Label)}</field><field name=\"streamable\">{U8(0)}</field><field name=\"modetype\">{U8(0)}</field>"));
+                break;
+            case "netremote.sys.caps.clocksourcelist" when ClockSupported:
+                items = ClockSourceIds.Select((id, i) => ((long)i, $"<field name=\"source\">{Str(id)}</field>"));
                 break;
             case "netremote.sys.caps.eqpresets":
                 items = EqLabels.Select((l, i) => ((long)i, $"<field name=\"label\">{Str(l)}</field>"));
@@ -539,7 +588,15 @@ public sealed class FakeRadioServer : IDisposable
         if (_playStatus == 2 && _duration > 0)
             _positionMs = Math.Min(_duration, _positionMs + (long)(now - _positionAt).TotalMilliseconds);
         _positionAt = now;
+        if (_sleepUntil is { } until && now >= until)
+        {
+            _sleepUntil = null;
+            _power = false;
+        }
     }
+
+    /// <summary>The radio's local time: UTC plus the zone offset and DST.</summary>
+    private DateTime RadioNow() => DateTime.UtcNow.AddSeconds(_utcOffset + (_dst ? 3600 : 0));
 
     /// <summary>Plain 120×120 BMP in one of six colours, with a simple diagonal pattern.</summary>
     private static byte[] Artwork(string path)

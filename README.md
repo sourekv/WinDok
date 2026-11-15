@@ -17,6 +17,8 @@ Documentation: [functional specification](docs/SPECIFICATION.md) (what the app d
 - **Previous / play-pause / stop / next** (`netRemote.play.control`). Live streams cannot pause, so *pause* falls back to *stop*.
 - **Volume** (slider within `netRemote.sys.caps.volumeSteps`) and **mute**.
 - **Equalizer**: preset choice (`netRemote.sys.caps.eqPresets`), if the radio has one.
+- **Sleep timer**: standby after 15–90 minutes, with the minutes left shown on the button (`netRemote.sys.sleep`).
+- **Clock**: the radio's time and date, 12/24-hour format, time source (DAB, FM, internet, none), time zone and daylight saving time (`netRemote.sys.clock.*`). Shown only on radios that have a clock.
 - **Presets** of the current source: list and play (`netRemote.nav.presets`, `netRemote.nav.action.selectPreset`); store the station playing now into a preset (`netRemote.play.addPreset`, asks before overwriting an occupied one); delete a preset (`netRemote.nav.preset.delete`). Delete is shown only where the firmware has the node. Older firmware (e.g. V2.11 / V2.14 on FS2026) does not have it, so presets there can only be overwritten.
 - **Browse**: folders and items of the source, up, back to the top, play (`netRemote.nav.list`, `nav.action.navigate`, `nav.action.selectItem`, waiting for `nav.status`).
 - State refreshes every 2 s while a radio is shown (in one `GET_MULTIPLE` request; older firmware gets one `GET` per value).
@@ -30,7 +32,7 @@ The radio keeps a single FSAPI session. When another controller (a phone app, an
 
 ## Not implemented yet
 
-- Reordering presets (`netRemote.nav.preset.swap.*`), multiroom (grouping speakers), clock / alarms / sleep timer, Spotify and DAB/FM details (signal, frequency), searching inside the browser (`nav.searchTerm`).
+- Reordering presets (planned, see the [roadmap](docs/ROADMAP.md)), alarms, multiroom (grouping speakers), Spotify and DAB/FM details (signal, frequency), searching inside the browser (`nav.searchTerm`).
 - Push notifications (`GET_NOTIFIES`). The app polls every 2 s instead.
 
 ## Running and building
@@ -61,7 +63,7 @@ Discovery sends a UDP multicast to `239.255.255.250:1900` and waits for unicast 
 dotnet run --project tools/FakeRadio -- 8099
 ```
 
-Then *Search network* in WinDok finds it, or add the address `localhost:8099`. Options: `--pin 1234`, `--name "…"`, `--no-multiple` (firmware without `GET_MULTIPLE`), `--no-preset-delete` (firmware without preset deletion), `--no-ssdp`.
+Then *Search network* in WinDok finds it, or add the address `localhost:8099`. Options: `--pin 1234`, `--name "…"`, `--no-multiple` (firmware without `GET_MULTIPLE`), `--no-preset-delete` (firmware without preset deletion), `--no-clock` (radio without clock and sleep timer), `--no-ssdp`.
 
 **Console tool** `tools/FsapiCli`: discovery and raw FSAPI requests without the UI, useful for diagnosing a specific radio:
 
@@ -70,7 +72,7 @@ dotnet run --project tools/FsapiCli -- scan
 dotnet run --project tools/FsapiCli -- ssdp                  # all SSDP answers on the network
 dotnet run --project tools/FsapiCli -- info 192.168.1.20
 dotnet run --project tools/FsapiCli -- status 192.168.1.20
-dotnet run --project tools/FsapiCli -- modes|presets|nav|eq 192.168.1.20
+dotnet run --project tools/FsapiCli -- modes|presets|nav|eq|clock 192.168.1.20
 dotnet run --project tools/FsapiCli -- get 192.168.1.20 netRemote.sys.power
 dotnet run --project tools/FsapiCli -- set 192.168.1.20 netRemote.sys.audio.volume 10
 dotnet run --project tools/FsapiCli -- list 192.168.1.20 netRemote.sys.caps.validModes --pin 1234

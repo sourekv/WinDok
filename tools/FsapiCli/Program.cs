@@ -1,7 +1,7 @@
 using WinDok.Fsapi;
 
 // Console test tool: discovery and FSAPI requests without the UI.
-// Usage: FsapiCli scan | ssdp | info <host> | status <host> | modes <host> | presets <host> | nav <host> | eq <host>
+// Usage: FsapiCli scan | ssdp | info <host> | status <host> | modes <host> | presets <host> | nav <host> | eq <host> | clock <host>
 //        get <host> <node> | set <host> <node> <value> | list <host> <node>
 // Options: --pin 1234
 
@@ -15,7 +15,7 @@ for (var i = 0; i < args.Length; i++)
 
 if (rest.Count == 0)
 {
-    Console.WriteLine("Usage: FsapiCli scan | ssdp | info|icon|status|modes|presets|nav|eq <host> | get|list <host> <node> | set <host> <node> <value> [--pin 1234]");
+    Console.WriteLine("Usage: FsapiCli scan | ssdp | info|icon|status|modes|presets|nav|eq|clock <host> | get|list <host> <node> | set <host> <node> <value> [--pin 1234]");
     return 1;
 }
 
@@ -64,6 +64,17 @@ try
             break;
         case "eq":
             foreach (var e in await radio.GetEqPresetsAsync()) Console.WriteLine($"  {e.Key,3}  {e.Label}");
+            break;
+        case "clock":
+            var clock = await radio.GetClockAsync();
+            if (clock is null) { Console.WriteLine("(no clock)"); break; }
+            var sources = await radio.GetClockSourcesAsync();
+            Console.WriteLine($"Time:       {clock.LocalTime:yyyy-MM-dd HH:mm:ss}");
+            Console.WriteLine($"Format:     {(clock.Is24Hour ? "24 h" : "12 h")}");
+            Console.WriteLine($"Source:     {sources.FirstOrDefault(s => s.Key == clock.Source)?.Id ?? clock.Source.ToString()}  (choices: {string.Join(", ", sources.Select(s => s.Id))})");
+            Console.WriteLine($"UTC offset: {clock.UtcOffsetSeconds} s");
+            Console.WriteLine($"DST:        {clock.Dst}");
+            Console.WriteLine($"Sleep:      {(await radio.GetStatusAsync()).SleepSeconds} s");
             break;
         case "get":
             Console.WriteLine(await radio.Client.GetAsync(rest[2]));

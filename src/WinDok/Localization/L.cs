@@ -133,6 +133,13 @@ public static class L
     public static string ConfirmOverwritePreset(string number, string name, string station) =>
         Format(nameof(ConfirmOverwritePreset), ("number", number), ("name", name), ("station", station));
 
+    public static string SleepOff => Text();
+    public static string SleepTurnOff => Text();
+    public static string SleepMinutes(int minutes) => Format(nameof(SleepMinutes), ("minutes", minutes));
+
+    /// <summary>Key ClockSource.&lt;id&gt; (DAB, FM, NETWORK, NO_UPDATE); an unknown source shows its id.</summary>
+    public static string ClockSourceName(string id) => _texts.TryGetValue("ClockSource." + id, out var text) ? text : id;
+
     /// <summary>Key Play.&lt;state&gt;.</summary>
     public static string PlayState(Fsapi.PlayState state) => Get("Play." + state);
 

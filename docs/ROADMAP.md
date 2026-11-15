@@ -34,22 +34,6 @@ Neither has `nav.preset.delete`, but both have `play.addPreset`.
 1. Is the fallback worth its side effects, or should reordering be offered only where the firmware has swap?
 2. Does `nav.preset.swap` exist on newer firmware (FS2340 / FS5332, V4.x) and how exactly is it triggered? This needs such a radio, or the firmware strings.
 
-### Clock and sleep timer
-
-**FSAPI:** both radios above have these nodes:
-
-| Node | Value seen |
-|---|---|
-| `netRemote.sys.clock.localTime` | `HHMMSS` |
-| `netRemote.sys.clock.localDate` | `YYYYMMDD` |
-| `netRemote.sys.clock.mode` | 12/24 h |
-| `netRemote.sys.clock.source` | index into the list `netRemote.sys.caps.clockSourceList`: DAB, FM, NETWORK, NO_UPDATE |
-| `netRemote.sys.clock.utcOffset` | seconds |
-| `netRemote.sys.clock.dst` | 0 / 1 |
-| `netRemote.sys.sleep` | seconds left, 0 = off |
-
-They do not have `clock.dateFormat` or `clock.timeZone`.
-
 ### Alarms
 
-**FSAPI:** `netRemote.sys.alarm.config` (a list), `.configChanged`, `.current`, `.duration`, `.snooze`, `.snoozing`, `.status`. None of these exist on the two radios above, so alarms could only be implemented against the simulator until a radio with them is available.
+**FSAPI:** `netRemote.sys.alarm.config` (a list), `.configChanged`, `.current`, `.duration`, `.snooze`, `.snoozing`, `.status`. None of these exist on the two radios above (the clock and the sleep timer do, and are implemented since 0.4.0), so alarms could only be implemented against the simulator until a radio with them is available.
