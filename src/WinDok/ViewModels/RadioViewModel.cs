@@ -512,6 +512,7 @@ public sealed class RadioViewModel : ObservableObject, IDisposable
     {
         var modeChanged = s.Mode != _mode;
         var powerChanged = s.Power != _status.Power;
+        var sourceSwitched = _mode >= 0 && (modeChanged || powerChanged); // not the first poll after connecting
         // While a station (re)buffers the radio reports no transport operations at all; keep the
         // buttons of the same source instead of letting them blink away.
         _caps = s.Caps is { } caps && (caps & PlayCaps.Transport) == 0 && !modeChanged && _caps is not null
@@ -534,8 +535,28 @@ public sealed class RadioViewModel : ObservableObject, IDisposable
         if ((modeChanged || powerChanged) && s.Power)
         {
             _navPath.Clear();
-            _ = LoadListAsync();
+            _ = sourceSwitched ? LoadListAfterSourceChangeAsync() : LoadListAsync();
         }
+    }
+
+    /// <summary>
+    /// How long the radio keeps answering with the old source's lists after a source change or power
+    /// on. Hama DIR3600MBT V2.11 reports the new mode at once, but nav.presets returns the previous
+    /// source's presets for 0.5–1.5 s (measured 15 Nov 2026).
+    /// </summary>
+    public static TimeSpan ListSettleDelay { get; set; } = TimeSpan.FromSeconds(2);
+
+    /// <summary>Empties the list, shows it as loading, and loads it once the radio has settled.</summary>
+    private async Task LoadListAfterSourceChangeAsync()
+    {
+        var version = ++_listVersion;
+        Presets.Clear();
+        NavItems.Clear();
+        ListMessage = null;
+        ListLoading = true;
+        await Task.Delay(ListSettleDelay);
+        if (_disposed || version != _listVersion) return; // a newer load (tab switch, reload) took over
+        await LoadListAsync();
     }
 
     private void RaiseView()

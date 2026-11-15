@@ -1,6 +1,6 @@
 # WinDok – Functional Specification
 
-Version 0.4.10 · Windows 10/11 desktop application for remote control of internet radios with a Frontier Silicon chip.
+Version 0.4.11 · Windows 10/11 desktop application for remote control of internet radios with a Frontier Silicon chip.
 
 This document describes **what** the app does from the user's point of view. How it is built is in [TECHNICAL.md](TECHNICAL.md). UI texts are quoted from the English dictionary (`en.json`); the Czech texts are equivalent.
 
@@ -145,7 +145,7 @@ Title *Add radio* or *Edit radio*. Fields:
 
 ## 8. Presets and browsing
 
-Two tabs: **Presets** and **Browse**. On the right: *Reload*; for *Browse* also *Back to top* and *Up one level*. A progress bar shows while a list loads. The list is reloaded when the source changes or the radio is switched on.
+Two tabs: **Presets** and **Browse**. On the right: *Reload*; for *Browse* also *Back to top* and *Up one level*. A progress bar shows while a list loads. The list is reloaded when the source changes or the radio is switched on. After such a change it shows as loading for about 2 s, because the radio first keeps sending the presets of the previous source.
 
 ### 8.1 Presets
 

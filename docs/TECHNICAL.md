@@ -1,6 +1,6 @@
 # WinDok – Technical Documentation
 
-Version 0.4.10. This document explains how WinDok is built and how it talks to the radios. What the app does for the user is in [SPECIFICATION.md](SPECIFICATION.md).
+Version 0.4.11. This document explains how WinDok is built and how it talks to the radios. What the app does for the user is in [SPECIFICATION.md](SPECIFICATION.md).
 
 ## 1. Overview
 
@@ -118,6 +118,7 @@ Requests that need no state (`GET` of info nodes) also work with `?pin=` and no 
 | No `volumeSteps` | 21 steps assumed |
 | Pause refused on live streams | the buttons follow `play.caps` (2.6); `TogglePlayAsync` still falls back to stop where pause is refused |
 | Play ignored on a stopped or idle live stream (Hama DIR3600MBT, FS2026 V2.11, answers `FS_OK` and does nothing; stop works as a toggle and starts the stream) | `StartPlaybackAsync` reads `play.caps` first. With Stop and without Pause (a live stream) it sends stop at once, like UNDOK (see below). Otherwise it sends play, reads `play.status` after `PowerCheckDelay` (1.5 s) and sends stop when the radio still stands |
+| Lists lag behind a source change (DIR3600MBT V2.11: `sys.mode` shows the new source at once, but `nav.presets` returns the previous source's presets for 0.5 to 1.5 s; measured 15 Nov 2026) | after a source change or power on, `LoadListAfterSourceChangeAsync` empties the list, shows it as loading and loads it after `ListSettleDelay` (2 s). The first load after connecting is not delayed |
 | No `play.caps` (older firmware) | `RadioStatus.Caps` is null and every transport button is shown |
 
 **Stop as a play toggle.** In UNDOK 3.3.36 (source 2 in section 12) the handler of the play button reads `play.caps`: when the station reports Stop it sends `play.control = 0` (stop), otherwise 1 (play); pause has a button of its own. The firmware therefore treats stop on a stopped live stream as "start", and this is not a quirk of one model. WinDok follows the same rule for sources without Pause.
