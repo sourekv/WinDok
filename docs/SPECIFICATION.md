@@ -109,14 +109,14 @@ See section 6. The address can be:
 - **Artist – Album**, when the radio sends them.
 - **State**: *Idle*, *Buffering…*, *Playing*, *Paused*, *Playback error*, *Stopped*.
 - **Progress** bar with `m:ss / m:ss` for tracks with a known length (media player, podcasts). Live streams have none.
-- **Buttons**: *Previous*, *Play / pause* (accent), *Stop*, *Next*. Only the buttons the radio allows for the current source and station are shown; the radio reports them itself (`play.caps`). *Previous* / *Next* move through stations or tracks.
+- **Buttons**: *Previous*, *Play / pause*, *Stop*, *Next*. The radio reports which of them the current source and station allow (`play.caps`). *Play / pause* and *Stop* are always shown: what the source cannot do now is greyed out, and the accent colour marks the button that makes sense. *Previous* / *Next* move through stations or tracks and are shown only where the source allows them.
 
-| Source (Hama FS2026) | Buttons while playing |
-|---|---|
-| Internet radio (live stream) | *Stop* only. A live stream cannot pause; after *Stop* the *Play* button appears. |
-| DAB | *Previous*, *Next* only. A broadcast can neither pause nor stop; turn the volume down, mute it, or switch the source. |
-| Music player and other sources that report it | all four |
-| Radios that do not report it (older firmware) | all four |
+| Source (Hama FS2026) | While playing | When stopped |
+|---|---|---|
+| Internet radio (live stream) | *Stop* accented, *Play* greyed out (a live stream cannot pause) | *Play* accented, *Stop* greyed out |
+| DAB | *Play* and *Stop* greyed out, *Previous* and *Next* available (a broadcast can neither pause nor stop; turn the volume down, mute it, or switch the source) | |
+| Music player and other sources that report it | *Pause* accented, *Stop*, *Previous* and *Next* available | *Play* accented |
+| Radios that do not report it (older firmware) | everything available | *Play* accented |
 
 ## 6. Add / Edit radio dialog
 

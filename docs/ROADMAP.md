@@ -8,7 +8,7 @@ Planned features. Nothing here is implemented yet.
 
 **Goal:** move a preset to another position in the list (for example with *Move up* / *Move down* buttons on the preset row, or by drag and drop), so the user can arrange the presets of a source without setting them up again on the radio.
 
-**FSAPI:** newer firmware has `netRemote.nav.preset.swap.index1`, `netRemote.nav.preset.swap.index2` and `netRemote.nav.preset.swap.swap`. The names come from the strings of the vendor's phone app. The order of use is assumed and not verified: set both indexes, then trigger the swap. These nodes probably need the navigation context (`nav.state = 1`), like `nav.preset.delete`.
+**FSAPI:** newer firmware has `netRemote.nav.preset.swap.index1`, `netRemote.nav.preset.swap.index2` and `netRemote.nav.preset.swap.swap`. The names come from the strings of the UNDOK app (see the sources in TECHNICAL.md, section 12). The order of use is assumed and not verified: set both indexes, then trigger the swap. These nodes probably need the navigation context (`nav.state = 1`), like `nav.preset.delete`.
 
 **Firmware findings (15 Nov 2026, read-only probe):** neither of the two radios available has the swap nodes. Both answer `FS_NODE_DOES_NOT_EXIST` with and without a session:
 
@@ -36,7 +36,7 @@ Neither has `nav.preset.delete`, but both have `play.addPreset`.
 
 ### Artwork when the radio sends none
 
-**Situation (15 Nov 2026):** the cover box in *Now playing* shows `netRemote.play.info.graphicUri`, the same image the vendor's phone app shows (e.g. the station logo of The Jazz Groove on internet radio). For some stations the radio sends no image (`graphicUri` empty): typically DAB and FM, e.g. ČRo Radiožurnál on DAB on radio B. WinDok then shows a music-note placeholder. The phone app shows a generic icon of the source (DAB) instead. The firmware has no other image node: `play.info.providerLogoUri` does not exist on FS2026 V2.11 / V2.14. The content of the radio's display cannot be read over FSAPI at all.
+**Situation (15 Nov 2026):** the cover box in *Now playing* shows `netRemote.play.info.graphicUri`, the same image the UNDOK app shows (e.g. the station logo of The Jazz Groove on internet radio). For some stations the radio sends no image (`graphicUri` empty): typically DAB and FM, e.g. ČRo Radiožurnál on DAB on radio B. WinDok then shows a music-note placeholder. UNDOK shows a generic picture of the source (DAB) instead. The firmware has no other image node: `play.info.providerLogoUri` does not exist on FS2026 V2.11 / V2.14. The content of the radio's display cannot be read over FSAPI at all.
 
 **Options:**
 
@@ -47,7 +47,7 @@ Neither has `nav.preset.delete`, but both have `play.addPreset`.
    - A wrong match is worse than none, so require a close match.
    - A setting to switch it off.
 
-Option 1 alone would match the phone app; option 2 would go beyond it.
+Option 1 alone would match UNDOK; option 2 would go beyond it.
 
 **Demo of option 2 (15 Nov 2026), done outside the app:**
 

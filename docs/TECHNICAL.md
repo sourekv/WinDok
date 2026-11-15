@@ -4,25 +4,23 @@ Version 0.4.5. This document explains how WinDok is built and how it talks to th
 
 ## 1. Overview
 
-```
-┌──────────────────────── WinDok.exe (WPF, .NET 8) ───────────────────────┐
-│ Views          MainWindow, RadioDialog (XAML + small code-behind)       │
-│ ViewModels     MainViewModel (list, discovery)                          │
-│                RadioViewModel (one radio: connect, poll, commands)      │
-│ Services       AppSettings, RadioIcons, ThemeManager                    │
-│ Localization   L, {loc:T Key}, Languages/*.json                         │
-└───────────────┬─────────────────────────────────────────────────────────┘
-                │ project reference
-┌───────────────▼──────────── WinDok.Fsapi (class library, no UI) ────────┐
-│ FsapiClient     HTTP transport, session, GET/SET/LIST/GET_MULTIPLE      │
-│ Radio           typed operations, node names (Nodes)                    │
-│ RadioDiscovery  SSDP search, /devices, address check, icon, identity    │
-└───────────────┬─────────────────────────────────────────────────────────┘
-                │ HTTP :80 (FSAPI, /devices), HTTP :8080 (dd.xml, art),
-                │ UDP multicast 239.255.255.250:1900 (SSDP)
-                ▼
-          Frontier Silicon radio
-```
+WinDok has two layers and talks to the radio over the local network.
+
+| Layer | Part | Contents |
+|---|---|---|
+| **WinDok.exe** (WPF, .NET 8) | Views | `MainWindow`, `RadioDialog`, `ClockDialog` (XAML and a small code-behind) |
+| | ViewModels | `MainViewModel` (list of radios, discovery); `RadioViewModel` (one radio: connect, poll, commands) |
+| | Services | `AppSettings`, `AppLog`, `RadioIcons`, `ThemeManager` |
+| | Localization | `L`, `{loc:T Key}`, `Languages/*.json` |
+| **WinDok.Fsapi** (class library, no UI; referenced by WinDok.exe) | `FsapiClient` | HTTP transport, session, `GET` / `SET` / `LIST_GET_NEXT` / `GET_MULTIPLE` |
+| | `Radio` | typed operations, node names (`Nodes`) |
+| | `RadioDiscovery` | SSDP search, `/devices`, address check, icon, identity |
+
+The library reaches the Frontier Silicon radio over:
+
+- HTTP port 80: FSAPI and `/devices`;
+- HTTP port 8080: `dd.xml` and cover art;
+- UDP multicast 239.255.255.250:1900: SSDP.
 
 There are no NuGet packages in the app or the library. The tests use xUnit.
 
@@ -126,7 +124,7 @@ Requests that need no state (`GET` of info nodes) also work with `?pin=` and no 
 
 The radio reports in `play.caps` which playback operations the current source and station allow. It refuses (`FS_FAIL`) the operations whose bit is missing. Before 0.4.5 this showed up as a seemingly random *The radio refused the command*: it depended on the source that was playing.
 
-The bit order comes from the vendor's phone app: the enum `NodePlayCaps.Operation` in the UNDOK APK, where the bit is `1 << ordinal`.
+The bit order comes from the UNDOK app (source 2 in section 12): the enum `NodePlayCaps.Operation`, where the bit is `1 << ordinal`.
 
 | Bit | Value | Operation | | Bit | Value | Operation |
 |---|---|---|---|---|---|---|
@@ -154,8 +152,12 @@ Both refusals were checked by sending the command: the radio answered `FS_FAIL` 
 
 **In the app:**
 
-- `RadioViewModel` shows only the buttons the source allows (`ShowPlayPause`, `ShowStop`, `ShowNext`, `ShowPrevious`).
-- *Play / pause* is shown when nothing plays, and while playing only with the Pause bit.
+- *Play / pause* and *Stop* are always shown. A button the source cannot use now is disabled (`PlayEnabled`, `StopEnabled`), and the accent colour marks the one that makes sense (`PlayAccent`, `StopAccent`):
+  - nothing plays: *Play* is accented, *Stop* is disabled;
+  - a source with Pause plays: *Pause* is accented, *Stop* is enabled;
+  - a live stream plays (Stop, no Pause): *Play* is disabled, *Stop* is accented;
+  - DAB plays (neither): both are disabled.
+- *Previous* and *Next* are shown only with their bits (`ShowPrevious`, `ShowNext`).
 - While a station buffers, the radio reports no transport bits at all. Then the last caps of the same source are kept, so the buttons do not blink away.
 - Not verified yet: the music player, Spotify and Bluetooth, the sources where pausing should work.
 
@@ -207,16 +209,12 @@ Both refusals were checked by sending the command: the radio answered `FS_FAIL` 
 
 ### 4.3 RadioViewModel lifecycle
 
-```
-ctor ──► load cached icon ─► RefreshIconAsync()      (all radios, once)
-     └─► RefreshIdentityAsync()                      (all radios, once, no session)
-
-Activate() ─► DispatcherTimer 2 s ─► TickAsync
-                                      ├─ not connected ─► ConnectAsync
-                                      └─ connected     ─► PollAsync
-Deactivate() ─► timer stopped (the connection object is kept)
-Dispose()    ─► timer stopped, list loads cancelled, FsapiClient disposed
-```
+| When | What happens |
+|---|---|
+| Constructor (all radios, once) | loads the cached icon, then `RefreshIconAsync()`; `RefreshIdentityAsync()` reads firmware and ID without a session |
+| `Activate()` (the radio is selected) | starts a `DispatcherTimer` with a 2 s interval; each tick runs `TickAsync`, which calls `ConnectAsync` when not connected and `PollAsync` when connected |
+| `Deactivate()` (another radio is selected) | stops the timer; the connection object is kept |
+| `Dispose()` (radio removed or replaced, app closing) | stops the timer, cancels list loads, disposes `FsapiClient` |
 
 **ConnectAsync** creates `Radio` / `FsapiClient` with the configured FSAPI URL and PIN, then:
 
@@ -400,3 +398,9 @@ For a new node: add the name to `Nodes`, a typed method to `Radio` with feature 
 - PINs are stored in plain text in the user profile.
 - The app only connects to addresses found by SSDP (and confirmed by `/devices`) or typed by the user, plus the cover-art URL the radio reports.
 - No telemetry, no external servers. Cover art URLs may point to the internet (station logos); they are fetched as images only.
+
+## 12. Sources
+
+1. Measurements on the two Hama radios (FS2026 V2.11.12c and V2.14.20c) with `FsapiCli` and probe programs, read-only unless a section says otherwise.
+2. **UNDOK** for Android, version 3.3.36 (Frontier Smart Technologies), the vendor's phone app. The APK was only read: the names of FSAPI nodes (for example `nav.preset.swap.*`) and the order of the `play.caps` bits (`NodePlayCaps.Operation`). No code, graphics or texts of UNDOK are used in WinDok.
+3. The behaviour of UNDOK on the user's phone, as a comparison (for example the generic DAB picture when the radio sends no cover art).

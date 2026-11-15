@@ -273,11 +273,10 @@
                                                 Visibility="{Binding ShowPrevious, Converter={StaticResource BoolToVis}}"
                                                 ToolTip="{loc:T PrevTip}" AutomationProperties.Name="{loc:T PrevTip}" Margin="0,0,8,0"/>
                                         <Button Style="{StaticResource RoundButton}" Content="{Binding PlayGlyph}" Command="{Binding PlayPauseCommand}"
-                                                Visibility="{Binding ShowPlayPause, Converter={StaticResource BoolToVis}}"
-                                                Tag="{StaticResource True}" Width="50" Height="50" FontSize="18"
+                                                Tag="{Binding PlayAccent}" Width="50" Height="50" FontSize="18"
                                                 ToolTip="{loc:T PlayPauseTip}" AutomationProperties.Name="{loc:T PlayPauseTip}" Margin="0,0,8,0"/>
                                         <Button Style="{StaticResource RoundButton}" Content="&#xE71A;" Command="{Binding StopCommand}"
-                                                Visibility="{Binding ShowStop, Converter={StaticResource BoolToVis}}"
+                                                Tag="{Binding StopAccent}"
                                                 ToolTip="{loc:T StopTip}" AutomationProperties.Name="{loc:T StopTip}" Margin="0,0,8,0"/>
                                         <Button Style="{StaticResource RoundButton}" Content="&#xE893;" Command="{Binding NextCommand}"
                                                 Visibility="{Binding ShowNext, Converter={StaticResource BoolToVis}}"

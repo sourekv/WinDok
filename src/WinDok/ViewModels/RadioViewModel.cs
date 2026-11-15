@@ -97,8 +97,10 @@ public sealed class RadioViewModel : ObservableObject, IDisposable
         _timer.Tick += async (_, _) => await TickAsync();
 
         PowerCommand = Command(() => Radio.SetPowerAsync(!_status.Power));
-        PlayPauseCommand = Command(() => Radio.TogglePlayAsync(_status.State));
-        StopCommand = Command(() => Radio.ControlAsync(PlayCommand.Stop));
+        PlayPauseCommand = new RelayCommand(_ => RunAsync(() => Radio.TogglePlayAsync(_status.State)),
+            _ => _radio is not null && PlayEnabled);
+        StopCommand = new RelayCommand(_ => RunAsync(() => Radio.ControlAsync(PlayCommand.Stop)),
+            _ => _radio is not null && StopEnabled);
         NextCommand = Command(() => Radio.ControlAsync(PlayCommand.Next));
         PreviousCommand = Command(() => Radio.ControlAsync(PlayCommand.Previous));
         MuteCommand = Command(() => Radio.SetMuteAsync(!_status.Muted));
@@ -239,16 +241,25 @@ public sealed class RadioViewModel : ObservableObject, IDisposable
     public string NowDetail => string.Join(" – ", new[] { _status.Artist, _status.Album }.Where(s => s.Length > 0));
     public string StateText => L.PlayState(Enum.IsDefined(_status.State) ? _status.State : PlayState.Idle);
     public bool IsPlaying => _status.State is PlayState.Playing or PlayState.Buffering or PlayState.Rebuffering;
-    public string PlayGlyph => IsPlaying ? "" : "";
+    /// <summary>Pause while something plays that can pause, otherwise play.</summary>
+    public string PlayGlyph => IsPlaying && Can(PlayCaps.Pause) ? "" : "";
 
     // Transport buttons by netRemote.play.caps: the radio refuses what the source cannot do (a live
     // stream cannot pause, DAB can neither pause nor stop). Firmware without play.caps shows all.
     private PlayCaps? _caps;
     private bool Can(PlayCaps operation) => _caps is not { } caps || (caps & operation) == operation;
 
-    /// <summary>Play is always possible when nothing plays; pause only where the source allows it.</summary>
-    public bool ShowPlayPause => !IsPlaying || Can(PlayCaps.Pause);
-    public bool ShowStop => Can(PlayCaps.Stop);
+    // Play / pause and stop are always shown. A button the source cannot use now is disabled, and the
+    // accent marks the one that makes sense: play when nothing plays, pause while a track plays,
+    // stop while a live stream plays (it cannot pause).
+
+    /// <summary>Play when nothing plays; pause while playing, where the source can pause.</summary>
+    public bool PlayEnabled => !IsPlaying || Can(PlayCaps.Pause);
+    public bool PlayAccent => PlayEnabled;
+
+    /// <summary>Stop while something plays (or is paused) and the source can stop.</summary>
+    public bool StopEnabled => Can(PlayCaps.Stop) && _status.State is not (PlayState.Stopped or PlayState.Idle);
+    public bool StopAccent => StopEnabled && !PlayEnabled;
     public bool ShowNext => Can(PlayCaps.SkipNext);
     public bool ShowPrevious => Can(PlayCaps.SkipPrevious);
     public ImageSource? Artwork { get => _artwork; private set { if (Set(ref _artwork, value)) OnPropertyChanged(nameof(HasArtwork)); } }
@@ -532,9 +543,11 @@ public sealed class RadioViewModel : ObservableObject, IDisposable
                      nameof(NowDetail), nameof(StateText), nameof(IsPlaying), nameof(PlayGlyph), nameof(HasProgress),
                      nameof(ProgressMax), nameof(Progress), nameof(ProgressText), nameof(Muted), nameof(MuteGlyph), nameof(EqLabel),
                      nameof(HasSleep), nameof(SleepOn), nameof(SleepText),
-                     nameof(ShowPlayPause), nameof(ShowStop), nameof(ShowNext), nameof(ShowPrevious),
+                     nameof(PlayEnabled), nameof(PlayAccent), nameof(StopEnabled), nameof(StopAccent),
+                     nameof(ShowNext), nameof(ShowPrevious),
                  })
             OnPropertyChanged(name);
+        CommandManager.InvalidateRequerySuggested();
     }
 
     private void OnLanguageChanged()
