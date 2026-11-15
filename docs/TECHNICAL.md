@@ -385,7 +385,7 @@ Command-line options: `--pin`, `--name`, `--no-multiple`, `--no-preset-delete`, 
 
 ### 8.4 Real hardware verified
 
-Two Hama radios on FS2026 firmware, V2.11.12c (DIR3600MBT) and V2.14.20c: discovery over Wi-Fi, power, sources, volume, presets (play, store), icons, the identity read without a session, and reading the clock (24 h, source FM, UTC+1, sleep timer present). Neither has `nav.preset.delete`, `nav.preset.swap.*` or `sys.alarm.*`. Changing the clock settings and the sleep timer has been verified on the simulator only.
+Two Hama DIR3600MBT radios on FS2026 firmware, V2.11.12c (radio A) and V2.14.20c (radio B): discovery over Wi-Fi, power, sources, volume, presets (play, store), icons, the identity read without a session, and reading the clock (24 h, source FM, UTC+1, sleep timer present). Neither has `nav.preset.delete`, `nav.preset.swap.*` or `sys.alarm.*`. Changing the clock settings and the sleep timer has been verified on the simulator only.
 
 ## 9. Build and release
 
@@ -421,6 +421,6 @@ For a new node: add the name to `Nodes`, a typed method to `Radio` with feature 
 
 ## 12. Sources
 
-1. Measurements on the two Hama radios, Hama DIR3600MBT (FS2026, V2.11.12c) and an FS2026 radio with V2.14.20c, with `FsapiCli` and probe programs, read-only unless a section says otherwise.
+1. Measurements on the two Hama radios, Hama DIR3600MBT (FS2026, V2.11.12c) and the same model with V2.14.20c, with `FsapiCli` and probe programs, read-only unless a section says otherwise.
 2. **UNDOK** for Android, version 3.3.36 (Frontier Smart Technologies), the vendor's phone app. The APK was only read: the names of FSAPI nodes (for example `nav.preset.swap.*`), the order of the `play.caps` bits (`NodePlayCaps.Operation`) and which command its play button sends (stop when the station reports Stop). No code, graphics or texts of UNDOK are used in WinDok.
 3. The behaviour of UNDOK on the user's phone, as a comparison (for example the generic DAB picture when the radio sends no cover art).

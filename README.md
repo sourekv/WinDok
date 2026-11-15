@@ -85,7 +85,7 @@ dotnet run --project tools/FsapiCli -- list 192.168.1.20 netRemote.sys.caps.vali
 - Tests (`dotnet test`): the FSAPI client and all radio operations against the simulated radio (sessions and session takeover, wrong PIN, `GET_MULTIPLE` and the fallback without it, paged lists, sources, presets, browsing including a source change on the radio itself, play/pause/stop/next, EQ, address check) and completeness of the cs/en dictionaries.
 - The real app against the simulated radio: SSDP discovery on the first start, all panel controls, the add dialog, the wrong-PIN message, the light and dark theme.
 - **Real radio** (user test, version 0.1.0): SSDP discovery over Wi-Fi, power on / standby, volume, presets and removing a radio from the list work; no problems found in the rest of the controls.
-- Storing and deleting presets: tested against the simulator. On the two real radios available (Hama DIR3600MBT with firmware V2.11, and a Hama radio with V2.14) `netRemote.play.addPreset` exists and `netRemote.nav.preset.delete` does not; storing has not been tried on them yet.
+- Storing and deleting presets: tested against the simulator. On the two real radios available (both Hama DIR3600MBT, firmware V2.11 and V2.14) `netRemote.play.addPreset` exists and `netRemote.nav.preset.delete` does not; storing has not been tried on them yet.
 - Radios differ in details: some firmware returns presets or the browser only in some sources, the number of volume steps and the set of sources vary, and older firmware has no `GET_MULTIPLE` or `nav.status` (both are handled). If something behaves differently on a specific radio, `FsapiCli` (e.g. `ssdp`, `status`, `list …`) shows what the radio actually sends.
 
 ## Project layout
