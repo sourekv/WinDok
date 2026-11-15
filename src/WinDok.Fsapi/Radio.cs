@@ -34,6 +34,7 @@ public static class Nodes
     public const string Presets = "netRemote.nav.presets";
     public const string SelectPreset = "netRemote.nav.action.selectPreset";
     public const string AddPreset = "netRemote.play.addPreset";
+    public const string DeletePreset = "netRemote.nav.preset.delete";
 }
 
 /// <summary>netRemote.play.status</summary>
@@ -266,6 +267,27 @@ public sealed class Radio : IDisposable
     /// node for deleting a preset on the firmware this was tested with.
     /// </summary>
     public Task StorePresetAsync(long key, CancellationToken ct = default) => Client.SetAsync(Nodes.AddPreset, key, ct);
+
+    /// <summary>
+    /// Whether the firmware can delete presets (netRemote.nav.preset.delete, newer firmware only).
+    /// Action nodes answer a GET with a value, so FS_NODE_DOES_NOT_EXIST really means "not supported".
+    /// </summary>
+    public async Task<bool> SupportsPresetDeleteAsync(CancellationToken ct = default)
+    {
+        try
+        {
+            await Client.GetAsync(Nodes.DeletePreset, ct).ConfigureAwait(false);
+            return true;
+        }
+        catch (FsapiException ex) when (ex.HttpStatus is null)
+        {
+            return ex.Status != FsapiStatus.NodeDoesNotExist;
+        }
+    }
+
+    /// <summary>Empties preset slot <paramref name="key"/> (only where <see cref="SupportsPresetDeleteAsync"/>).</summary>
+    public Task DeletePresetAsync(long key, CancellationToken ct = default) =>
+        WithNavAsync(async () => { await Client.SetAsync(Nodes.DeletePreset, key, ct).ConfigureAwait(false); return 0; }, ct);
 
     /// <summary>Items of the current folder of the browser (netRemote.nav.list).</summary>
     public async Task<IReadOnlyList<NavItem>> GetNavListAsync(int limit = 500, CancellationToken ct = default)

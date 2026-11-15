@@ -28,8 +28,10 @@ public sealed class ModeOption : ObservableObject
     public bool IsSelected { get => _isSelected; set => Set(ref _isSelected, value); }
 }
 
-public sealed record PresetEntry(RadioPreset Preset, ICommand SelectCommand, ICommand StoreCommand)
+public sealed record PresetEntry(RadioPreset Preset, ICommand SelectCommand, ICommand StoreCommand, ICommand DeleteCommand, bool CanDelete)
 {
+    /// <summary>The delete button: only on firmware with netRemote.nav.preset.delete, and not on empty slots.</summary>
+    public bool ShowDelete => CanDelete && !Preset.IsEmpty;
     public string Number => Preset.Number.ToString();
     public string Name => Preset.IsEmpty ? L.EmptyPreset : Preset.Name;
     public bool IsEmpty => Preset.IsEmpty;
@@ -81,6 +83,7 @@ public sealed class RadioViewModel : ObservableObject, IDisposable
     private string? _listMessage;
     private readonly List<string> _navPath = new();
     private int _commandsRunning;
+    private bool _canDeletePresets;
 
     public RadioViewModel(RadioConfig config, Action configChanged)
     {
@@ -114,6 +117,13 @@ public sealed class RadioViewModel : ObservableObject, IDisposable
     /// Stores the playing station into a preset slot; an occupied slot is overwritten only after
     /// confirmation. The radio needs a moment before the list shows the new name.
     /// </summary>
+    private async Task DeletePresetAsync(RadioPreset slot)
+    {
+        if (slot.IsEmpty || Confirm?.Invoke(L.ConfirmDeletePreset(slot.Number.ToString(), slot.Name)) != true) return;
+        await RunAsync(() => Radio.DeletePresetAsync(slot.Key), poll: false);
+        await LoadListAsync();
+    }
+
     private async Task StorePresetAsync(RadioPreset slot)
     {
         var station = _status.Name;
@@ -275,6 +285,8 @@ public sealed class RadioViewModel : ObservableObject, IDisposable
             }
             OnPropertyChanged(nameof(HasEq));
 
+            _canDeletePresets = await _radio.SupportsPresetDeleteAsync();
+
             _connected = true;
             _mode = -1;
             await PollAsync();
@@ -424,7 +436,9 @@ public sealed class RadioViewModel : ObservableObject, IDisposable
                 foreach (var p in presets)
                     Presets.Add(new PresetEntry(p,
                         new RelayCommand(_ => RunAsync(() => Radio.SelectPresetAsync(p.Key)), _ => !p.IsEmpty),
-                        new RelayCommand(_ => StorePresetAsync(p), _ => _status.Name.Length > 0)));
+                        new RelayCommand(_ => StorePresetAsync(p), _ => _status.Name.Length > 0),
+                        new RelayCommand(_ => DeletePresetAsync(p)),
+                        _canDeletePresets));
                 ListMessage = presets.Count == 0 ? L.Get("NoPresets") : null;
             }
         }

@@ -46,6 +46,8 @@
   "NoNavItems": "Nothing to browse here.",
   "EmptyPreset": "(empty)",
   "StorePresetTip": "Store the station playing now here",
+  "DeletePresetTip": "Delete preset",
+  "ConfirmDeletePreset": "Delete preset {number} “{name}”?",
   "ConfirmOverwritePreset": "Replace preset {number} “{name}” with “{station}”?",
   "NavTop": "Top",
   "Loading": "Loading…",

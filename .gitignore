@@ -3,3 +3,6 @@ obj/
 .vs/
 *.user
 publish/
+
+# Third-party files for reference only (e.g. the vendor APK) – never commit
+assets/

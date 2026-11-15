@@ -326,7 +326,7 @@
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate>
                                         <Grid>
-                                            <Button Style="{StaticResource ListRow}" Command="{Binding SelectCommand}" Padding="10,8,44,8">
+                                            <Button Style="{StaticResource ListRow}" Command="{Binding SelectCommand}" Padding="10,8,78,8">
                                                 <Grid>
                                                     <Grid.ColumnDefinitions>
                                                         <ColumnDefinition Width="34"/>
@@ -336,10 +336,15 @@
                                                     <TextBlock x:Name="PresetName" Grid.Column="1" Text="{Binding Name}" TextTrimming="CharacterEllipsis"/>
                                                 </Grid>
                                             </Button>
-                                            <!-- Store the playing station into this slot (netRemote.play.addPreset) -->
-                                            <Button Style="{StaticResource IconButton}" Content="&#xE74E;" HorizontalAlignment="Right"
-                                                    VerticalAlignment="Center" Margin="0,0,6,2" Command="{Binding StoreCommand}"
-                                                    ToolTip="{loc:T StorePresetTip}" AutomationProperties.Name="{loc:T StorePresetTip}"/>
+                                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,6,2">
+                                                <!-- Delete (netRemote.nav.preset.delete, newer firmware only) -->
+                                                <Button Style="{StaticResource IconButton}" Content="&#xE74D;" Command="{Binding DeleteCommand}"
+                                                        ToolTip="{loc:T DeletePresetTip}" AutomationProperties.Name="{loc:T DeletePresetTip}"
+                                                        Visibility="{Binding ShowDelete, Converter={StaticResource BoolToVis}}" Margin="0,0,4,0"/>
+                                                <!-- Store the playing station into this slot (netRemote.play.addPreset) -->
+                                                <Button Style="{StaticResource IconButton}" Content="&#xE74E;" Command="{Binding StoreCommand}"
+                                                        ToolTip="{loc:T StorePresetTip}" AutomationProperties.Name="{loc:T StorePresetTip}"/>
+                                            </StackPanel>
                                         </Grid>
                                         <DataTemplate.Triggers>
                                             <DataTrigger Binding="{Binding IsEmpty}" Value="True">

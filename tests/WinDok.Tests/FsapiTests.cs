@@ -161,6 +161,26 @@ public sealed class FsapiTests : IDisposable
     }
 
     [Fact]
+    public async Task DeletePreset_EmptiesSlot_WhereSupported()
+    {
+        Assert.True(await _radio.SupportsPresetDeleteAsync());
+        var before = await _radio.GetPresetsAsync();
+        Assert.False(before[1].IsEmpty);
+
+        await _radio.DeletePresetAsync(before[1].Key);
+        var after = await _radio.GetPresetsAsync();
+        Assert.True(after[1].IsEmpty);
+        Assert.Equal(before[0].Name, after[0].Name);
+    }
+
+    [Fact]
+    public async Task DeletePreset_IsReportedUnsupported_OnOlderFirmware()
+    {
+        _server.PresetDeleteSupported = false;
+        Assert.False(await _radio.SupportsPresetDeleteAsync());
+    }
+
+    [Fact]
     public async Task Navigation_OpensFoldersGoesUpAndPlays()
     {
         var root = await _radio.GetNavListAsync();

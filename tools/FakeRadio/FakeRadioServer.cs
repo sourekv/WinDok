@@ -39,12 +39,13 @@ public sealed class FakeRadioServer : IDisposable
     private long _positionMs;
     private DateTime _positionAt = DateTime.UtcNow;
 
-    public FakeRadioServer(int port, string pin = "1234", string name = "Fake Radio", bool getMultiple = true)
+    public FakeRadioServer(int port, string pin = "1234", string name = "Fake Radio", bool getMultiple = true, bool presetDelete = true)
     {
         Port = port;
         Pin = pin;
         FriendlyName = name;
         GetMultipleSupported = getMultiple;
+        PresetDeleteSupported = presetDelete;
         _listener.Prefixes.Add($"http://localhost:{port}/");
         _listener.Prefixes.Add($"http://127.0.0.1:{port}/");
     }
@@ -53,6 +54,9 @@ public sealed class FakeRadioServer : IDisposable
     public string Pin { get; }
     public string FriendlyName { get; set; }
     public bool GetMultipleSupported { get; set; }
+
+    /// <summary>Newer firmware has netRemote.nav.preset.delete; older firmware does not know the node.</summary>
+    public bool PresetDeleteSupported { get; set; }
     public Uri BaseUrl => new($"http://localhost:{Port}/");
 
     /// <summary>All requests received (path and query), for tests.</summary>
@@ -287,6 +291,7 @@ public sealed class FakeRadioServer : IDisposable
             case "netremote.play.position": return (ok, U32(_positionMs));
             case "netremote.play.addpreset": return (ok, U32(0));
             case "netremote.play.addpresetstatus": return (ok, U8(0));
+            case "netremote.nav.preset.delete" when PresetDeleteSupported: return (ok, U32(0));
             case "netremote.nav.state": return (ok, U8(_navState));
             case "netremote.nav.status":
                 if (_navState != 1) return ("FS_NODE_BLOCKED", null);
@@ -324,6 +329,14 @@ public sealed class FakeRadioServer : IDisposable
                 return Control((int)n);
             case "netremote.play.addpreset":
                 return AddPreset(n);
+            case "netremote.nav.preset.delete" when PresetDeleteSupported:
+            {
+                if (_navState != 1) return "FS_NODE_BLOCKED";
+                var presets = Presets();
+                if (n < 0 || n >= presets.Length) return "FS_FAIL";
+                presets[n] = "";
+                return "FS_OK";
+            }
             case "netremote.nav.state":
                 _navState = n == 1 ? 1 : 0;
                 _navPath.Clear();

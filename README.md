@@ -14,7 +14,7 @@ Windows app (WPF, .NET 8) for remote control of internet radios and speakers wit
 - **Previous / play-pause / stop / next** (`netRemote.play.control`). Live streams cannot pause, so *pause* falls back to *stop*.
 - **Volume** (slider within `netRemote.sys.caps.volumeSteps`) and **mute**.
 - **Equalizer**: preset choice (`netRemote.sys.caps.eqPresets`), if the radio has one.
-- **Presets** of the current source: list and play (`netRemote.nav.presets`, `netRemote.nav.action.selectPreset`).
+- **Presets** of the current source: list and play (`netRemote.nav.presets`, `netRemote.nav.action.selectPreset`); store the station playing now into a preset (`netRemote.play.addPreset`, asks before overwriting an occupied one); delete a preset (`netRemote.nav.preset.delete`). Delete is shown only where the firmware has the node. Older firmware (e.g. V2.11 / V2.14 on FS2026) does not have it, so presets there can only be overwritten.
 - **Browse**: folders and items of the source, up, back to the top, play (`netRemote.nav.list`, `nav.action.navigate`, `nav.action.selectItem`, waiting for `nav.status`).
 - State refreshes every 2 s while a radio is shown (in one `GET_MULTIPLE` request; older firmware gets one `GET` per value).
 - Czech and English interface (default: Windows language), light / dark theme (default: Windows). Both are in the ⚙ menu.
@@ -27,7 +27,7 @@ The radio keeps a single FSAPI session. When another controller (a phone app, an
 
 ## Not implemented yet
 
-- Multiroom (grouping speakers), clock / alarms / sleep timer, Spotify and DAB/FM details (signal, frequency), searching inside the browser (`nav.searchTerm`).
+- Reordering presets (`netRemote.nav.preset.swap.*`), multiroom (grouping speakers), clock / alarms / sleep timer, Spotify and DAB/FM details (signal, frequency), searching inside the browser (`nav.searchTerm`).
 - Push notifications (`GET_NOTIFIES`). The app polls every 2 s instead.
 
 ## Running and building
@@ -58,7 +58,7 @@ Discovery sends a UDP multicast to `239.255.255.250:1900` and waits for unicast 
 dotnet run --project tools/FakeRadio -- 8099
 ```
 
-Then *Search network* in WinDok finds it, or add the address `localhost:8099`. Options: `--pin 1234`, `--name "…"`, `--no-multiple` (firmware without `GET_MULTIPLE`), `--no-ssdp`.
+Then *Search network* in WinDok finds it, or add the address `localhost:8099`. Options: `--pin 1234`, `--name "…"`, `--no-multiple` (firmware without `GET_MULTIPLE`), `--no-preset-delete` (firmware without preset deletion), `--no-ssdp`.
 
 **Console tool** `tools/FsapiCli`: discovery and raw FSAPI requests without the UI, useful for diagnosing a specific radio:
 
@@ -78,6 +78,7 @@ dotnet run --project tools/FsapiCli -- list 192.168.1.20 netRemote.sys.caps.vali
 - Tests (`dotnet test`): the FSAPI client and all radio operations against the simulated radio (sessions and session takeover, wrong PIN, `GET_MULTIPLE` and the fallback without it, paged lists, sources, presets, browsing including a source change on the radio itself, play/pause/stop/next, EQ, address check) and completeness of the cs/en dictionaries.
 - The real app against the simulated radio: SSDP discovery on the first start, all panel controls, the add dialog, the wrong-PIN message, the light and dark theme.
 - **Real radio** (user test, version 0.1.0): SSDP discovery over Wi-Fi, power on / standby, volume, presets and removing a radio from the list work; no problems found in the rest of the controls.
+- Storing and deleting presets: tested against the simulator. On the two real radios available (firmware V2.11 and V2.14) `netRemote.play.addPreset` exists and `netRemote.nav.preset.delete` does not; storing has not been tried on them yet.
 - Radios differ in details: some firmware returns presets or the browser only in some sources, the number of volume steps and the set of sources vary, and older firmware has no `GET_MULTIPLE` or `nav.status` (both are handled). If something behaves differently on a specific radio, `FsapiCli` (e.g. `ssdp`, `status`, `list …`) shows what the radio actually sends.
 
 ## Project layout
