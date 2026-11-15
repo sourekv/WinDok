@@ -423,8 +423,21 @@ public sealed class Radio : IDisposable
         }
         else
         {
-            await ControlAsync(PlayCommand.Play, ct).ConfigureAwait(false);
+            await StartPlaybackAsync(ct).ConfigureAwait(false);
         }
+    }
+
+    /// <summary>
+    /// Starts playback from the stopped or idle state. Hama FS2026 V2.11 accepts play (FS_OK) on a
+    /// stopped live stream and does nothing; there stop works as a toggle and starts the stream again
+    /// (measured 15 Nov 2026). So when the radio still stands after play, stop is sent as well.
+    /// </summary>
+    public async Task StartPlaybackAsync(CancellationToken ct = default)
+    {
+        await ControlAsync(PlayCommand.Play, ct).ConfigureAwait(false);
+        await Task.Delay(PowerCheckDelay, ct).ConfigureAwait(false);
+        if (await GetPlayStateAsync(ct).ConfigureAwait(false) is PlayState.Stopped or PlayState.Idle)
+            await Client.SetAsync(Nodes.PlayControl, (long)PlayCommand.Stop, ct).ConfigureAwait(false);
     }
 
     // ------------------------------------------------------------------ presets and navigation

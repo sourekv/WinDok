@@ -77,6 +77,12 @@ public sealed class FakeRadioServer : IDisposable
     /// <summary>netRemote.sys.clock.* and netRemote.sys.sleep; radios without a clock do not know them.</summary>
     public bool ClockSupported { get; set; }
 
+    /// <summary>
+    /// Like Hama FS2026 V2.11: play does nothing on a stopped or idle live stream (but answers FS_OK),
+    /// and stop starts it again (stop works as a toggle).
+    /// </summary>
+    public bool StopTogglesLiveStream { get; set; }
+
     /// <summary>netRemote.play.caps; old firmware without it accepts every playback command.</summary>
     public bool PlayCapsSupported { get; set; } = true;
 
@@ -595,6 +601,11 @@ public sealed class FakeRadioServer : IDisposable
         // bits: pause 0, stop 1, next 2, previous 3 (play has no bit)
         var bit = command switch { 2 => 0x1, 0 => 0x2, 3 => 0x4, 4 => 0x8, _ => 0 };
         if (PlayCapsSupported && bit != 0 && (PlayCaps(m) & bit) == 0) return "FS_FAIL";
+        if (StopTogglesLiveStream && !m.Tracks && _playStatus is 0 or 6)
+        {
+            if (command == 1) return "FS_OK";                    // play ignored
+            if (command == 0) command = 1;                        // stop starts the stream
+        }
         switch (command)
         {
             case 0: _playStatus = 6; return "FS_OK";            // stop

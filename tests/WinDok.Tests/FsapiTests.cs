@@ -420,4 +420,28 @@ public sealed class FsapiTests : IDisposable
         Assert.Null(status.Caps);
         Assert.True(status.Can(PlayCaps.Transport));
     }
+
+    [Fact]
+    public async Task StartPlayback_WhenPlayIsIgnored_SendsStopAsToggle()
+    {
+        _radio.PowerCheckDelay = TimeSpan.FromMilliseconds(10);
+        _server.StopTogglesLiveStream = true;
+        await _radio.ControlAsync(PlayCommand.Stop);
+        Assert.Equal(PlayState.Stopped, await _radio.GetPlayStateAsync());
+        await _radio.Client.SetAsync(Nodes.PlayControl, (long)PlayCommand.Play);
+        Assert.Equal(PlayState.Stopped, await _radio.GetPlayStateAsync()); // play alone is ignored
+
+        await _radio.TogglePlayAsync(PlayState.Stopped);
+        Assert.Equal(PlayState.Playing, await _radio.GetPlayStateAsync());
+    }
+
+    [Fact]
+    public async Task StartPlayback_NormalRadio_SendsPlayOnly()
+    {
+        _radio.PowerCheckDelay = TimeSpan.FromMilliseconds(10);
+        await _radio.ControlAsync(PlayCommand.Stop);
+        await _radio.TogglePlayAsync(PlayState.Stopped);
+        Assert.Equal(PlayState.Playing, await _radio.GetPlayStateAsync());
+        Assert.Single(_server.Log, l => l.StartsWith("/fsapi/SET/netRemote.play.control") && l.Contains("value=0"));
+    }
 }

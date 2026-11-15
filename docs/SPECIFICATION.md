@@ -1,6 +1,6 @@
 # WinDok – Functional Specification
 
-Version 0.4.5 · Windows 10/11 desktop application for remote control of internet radios with a Frontier Silicon chip.
+Version 0.4.7 · Windows 10/11 desktop application for remote control of internet radios with a Frontier Silicon chip.
 
 This document describes **what** the app does from the user's point of view. How it is built is in [TECHNICAL.md](TECHNICAL.md). UI texts are quoted from the English dictionary (`en.json`); the Czech texts are equivalent.
 
@@ -113,7 +113,7 @@ See section 6. The address can be:
 
 | Source (Hama FS2026) | While playing | When stopped |
 |---|---|---|
-| Internet radio (live stream) | *Stop* accented, *Play* greyed out (a live stream cannot pause) | *Play* accented, *Stop* greyed out |
+| Internet radio (live stream) | *Stop* accented, *Play* greyed out (a live stream cannot pause) | *Play* accented, *Stop* greyed out. Some radios ignore play here; WinDok then starts the stream another way, which takes about 1.5 s. |
 | DAB | *Play* and *Stop* greyed out, *Previous* and *Next* available (a broadcast can neither pause nor stop; turn the volume down, mute it, or switch the source) | |
 | Music player and other sources that report it | *Pause* accented, *Stop*, *Previous* and *Next* available | *Play* accented |
 | Radios that do not report it (older firmware) | everything available | *Play* accented |
