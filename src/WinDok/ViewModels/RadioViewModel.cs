@@ -418,7 +418,7 @@ public sealed class RadioViewModel : ObservableObject, IDisposable
         }
         catch (Exception ex)
         {
-            Fail(ex);
+            Fail(ex, offlineNow: true);
         }
         finally
         {
@@ -436,6 +436,7 @@ public sealed class RadioViewModel : ObservableObject, IDisposable
         try
         {
             Apply(await _radio.GetStatusAsync());
+            Succeeded();
             IsOnline = true;
             if (_commandsRunning == 0) Error = null;
         }
@@ -454,14 +455,32 @@ public sealed class RadioViewModel : ObservableObject, IDisposable
         }
     }
 
-    private void Fail(Exception ex)
+    /// <summary>Connection failures in a row (no answer at all); reset by any successful request.</summary>
+    private int _transportFailures;
+
+    /// <summary>A radio counts as gone only after this many connection failures in a row.</summary>
+    private const int TransportFailuresToGoOffline = 2;
+
+    private void Succeeded() => _transportFailures = 0;
+
+    private void Fail(Exception ex, bool offlineNow = false)
     {
         if (_disposed) return;
-        var text = L.DescribeError(ex);
-        if (text != _error) AppLog.Write($"{Config.Host}: {ex.GetType().Name}: {ex.Message}");
-        Error = text;
-        // A refused command (FS_FAIL…) does not mean the radio is gone; transport errors do.
-        if (ex is not FsapiException { HttpStatus: null }) IsOnline = false;
+        // A refused command (FS_FAIL…) does not mean the radio is gone.
+        if (ex is FsapiException { HttpStatus: null })
+        {
+            var refused = L.DescribeError(ex);
+            if (refused != _error) AppLog.Write($"{Config.Host}: {ex.GetType().Name}: {ex.Message}");
+            Error = refused;
+            return;
+        }
+        // Some radios drop a single HTTP connection now and then (e.g. around pause / stop of a live
+        // stream). One dropped connection must not hide the player; only repeated failures do.
+        _transportFailures++;
+        AppLog.Write($"{Config.Host}: {ex.GetType().Name} ({_transportFailures}x): {ex.GetBaseException().Message}");
+        if (!offlineNow && _transportFailures < TransportFailuresToGoOffline && ex is not FsapiException) return;
+        Error = L.DescribeError(ex);
+        IsOnline = false;
     }
 
     private void Apply(RadioStatus s)
@@ -518,6 +537,7 @@ public sealed class RadioViewModel : ObservableObject, IDisposable
         try
         {
             await action();
+            Succeeded();
             Error = null;
         }
         catch (Exception ex)
@@ -606,6 +626,7 @@ public sealed class RadioViewModel : ObservableObject, IDisposable
         try
         {
             await action();
+            Succeeded();
             onSuccess();
             Error = null;
         }
