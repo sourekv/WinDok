@@ -62,7 +62,7 @@ public enum PlayState
 /// <summary>
 /// netRemote.play.caps: what the current source and station allow, one bit per operation. The bit
 /// order comes from the vendor's phone app (NodePlayCaps.Operation, bit = 1 &lt;&lt; ordinal). Measured on
-/// FS2026 V2.11: a live internet stream reports Stop | AddPreset (2050), DAB SkipNext | SkipPrevious |
+/// Hama DIR3600MBT (FS2026 V2.11): a live internet stream reports Stop | AddPreset (2050), DAB SkipNext | SkipPrevious |
 /// AddPreset (2060), and the radio refuses the operations that are missing.
 /// </summary>
 [Flags]
@@ -432,7 +432,7 @@ public sealed class Radio : IDisposable
     /// <para>A live stream (play.caps with Stop but without Pause) is started with stop, which the
     /// firmware treats as a play / stop toggle. The UNDOK app does the same: its play button sends
     /// stop whenever the station reports Stop. Play on such a stream answers FS_OK and does nothing
-    /// (Hama FS2026 V2.11, measured 15 Nov 2026).</para>
+    /// (Hama DIR3600MBT, FS2026 V2.11, measured 15 Nov 2026).</para>
     /// <para>Otherwise play is sent; when the radio still stands after <see cref="PowerCheckDelay"/>,
     /// stop is sent as well.</para>
     /// </summary>

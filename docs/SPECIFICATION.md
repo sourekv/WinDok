@@ -111,7 +111,7 @@ See section 6. The address can be:
 - **Progress** bar with `m:ss / m:ss` for tracks with a known length (media player, podcasts). Live streams have none.
 - **Buttons**: *Previous*, *Play / pause*, *Stop*, *Next*. The radio reports which of them the current source and station allow (`play.caps`). *Play / pause* and *Stop* are always shown: what the source cannot do now is greyed out, and the accent colour marks the button that makes sense. *Previous* / *Next* move through stations or tracks and are shown only where the source allows them.
 
-| Source (Hama FS2026) | While playing | When stopped |
+| Source (Hama DIR3600MBT, FS2026 V2.11) | While playing | When stopped |
 |---|---|---|
 | Internet radio (live stream) | *Stop* accented, *Play* greyed out (a live stream cannot pause) | *Play* accented, *Stop* greyed out. *Play* starts the stream again; like the UNDOK app, WinDok sends the radio's stop command for this, which these radios treat as play / stop. |
 | DAB | *Play* and *Stop* greyed out, *Previous* and *Next* available (a broadcast can neither pause nor stop; turn the volume down, mute it, or switch the source) | |

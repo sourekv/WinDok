@@ -78,7 +78,7 @@ public sealed class FakeRadioServer : IDisposable
     public bool ClockSupported { get; set; }
 
     /// <summary>
-    /// Like Hama FS2026 V2.11 (and what the UNDOK app relies on): play does nothing on a stopped or
+    /// Like the Hama DIR3600MBT, FS2026 V2.11 (and what the UNDOK app relies on): play does nothing on a stopped or
     /// idle live stream (but answers FS_OK), and stop starts it again (stop works as a toggle).
     /// </summary>
     public bool StopTogglesLiveStream { get; set; } = true;
@@ -584,7 +584,7 @@ public sealed class FakeRadioServer : IDisposable
     }
 
     /// <summary>
-    /// Bits of netRemote.play.caps like a Hama FS2026 V2.11: a live internet stream can stop (2050),
+    /// Bits of netRemote.play.caps like a Hama DIR3600MBT (FS2026 V2.11): a live internet stream can stop (2050),
     /// DAB and FM can only skip stations (2060), the music player can do all; bit 11 = add preset.
     /// </summary>
     private static int PlayCaps(ModeDef m) => m.Id switch
