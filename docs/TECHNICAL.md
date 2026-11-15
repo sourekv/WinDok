@@ -385,7 +385,7 @@ Command-line options: `--pin`, `--name`, `--no-multiple`, `--no-preset-delete`, 
 
 ### 8.4 Real hardware verified
 
-Two Hama DIR3600MBT radios on FS2026 firmware, V2.11.12c (radio A) and V2.14.20c (radio B): discovery over Wi-Fi, power, sources, volume, presets (play, store), icons, the identity read without a session, and reading the clock (24 h, source FM, UTC+1, sleep timer present). Neither has `nav.preset.delete`, `nav.preset.swap.*` or `sys.alarm.*`. Changing the clock settings and the sleep timer has been verified on the simulator only.
+Two Hama DIR3600MBT radios on FS2026 firmware, V2.11.12c (radio A) and V2.14.20c (radio B). Radio B is a later hardware revision with physical changes, so the two can differ in more than firmware. Verified: discovery over Wi-Fi, power, sources, volume, presets (play, store), icons, the identity read without a session, and reading the clock (24 h, source FM, UTC+1, sleep timer present). Neither has `nav.preset.delete`, `nav.preset.swap.*` or `sys.alarm.*`. Changing the clock settings and the sleep timer has been verified on the simulator only.
 
 ## 9. Build and release
 

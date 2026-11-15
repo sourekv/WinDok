@@ -13,7 +13,7 @@ Planned features. Nothing here is implemented yet.
 **Firmware findings (15 Nov 2026, read-only probe):** neither of the two radios available has the swap nodes. Both answer `FS_NODE_DOES_NOT_EXIST` with and without a session:
 
 - Hama DIR3600MBT, FS2026, V2.11.12c
-- Hama DIR3600MBT, FS2026, V2.14.20c
+- Hama DIR3600MBT, FS2026, V2.14.20c (later hardware revision)
 
 Neither has `nav.preset.delete`, but both have `play.addPreset`.
 
