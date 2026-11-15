@@ -379,6 +379,7 @@ public sealed class FsapiTests : IDisposable
     {
         _radio.PowerCheckDelay = TimeSpan.FromMilliseconds(10);
         _server.ControlAnswersFail = true;
+        _server.StopTogglesLiveStream = false; // plain play after stop
         await _radio.ControlAsync(PlayCommand.Stop);
         Assert.Equal(PlayState.Stopped, await _radio.GetPlayStateAsync());
         await _radio.ControlAsync(PlayCommand.Play);
@@ -422,15 +423,25 @@ public sealed class FsapiTests : IDisposable
     }
 
     [Fact]
-    public async Task StartPlayback_WhenPlayIsIgnored_SendsStopAsToggle()
+    public async Task StartPlayback_LiveStream_SendsStopAsToggle_LikeUndok()
     {
-        _radio.PowerCheckDelay = TimeSpan.FromMilliseconds(10);
-        _server.StopTogglesLiveStream = true;
         await _radio.ControlAsync(PlayCommand.Stop);
         Assert.Equal(PlayState.Stopped, await _radio.GetPlayStateAsync());
         await _radio.Client.SetAsync(Nodes.PlayControl, (long)PlayCommand.Play);
         Assert.Equal(PlayState.Stopped, await _radio.GetPlayStateAsync()); // play alone is ignored
 
+        _server.Log.Clear();
+        await _radio.TogglePlayAsync(PlayState.Stopped);
+        Assert.Equal(PlayState.Playing, await _radio.GetPlayStateAsync());
+        Assert.DoesNotContain(_server.Log, l => l.StartsWith("/fsapi/SET/netRemote.play.control") && l.Contains("value=1"));
+    }
+
+    [Fact]
+    public async Task StartPlayback_PlayIgnoredWithoutCaps_FallsBackToStop()
+    {
+        _radio.PowerCheckDelay = TimeSpan.FromMilliseconds(10);
+        _server.PlayCapsSupported = false;
+        await _radio.ControlAsync(PlayCommand.Stop);
         await _radio.TogglePlayAsync(PlayState.Stopped);
         Assert.Equal(PlayState.Playing, await _radio.GetPlayStateAsync());
     }
@@ -439,6 +450,8 @@ public sealed class FsapiTests : IDisposable
     public async Task StartPlayback_NormalRadio_SendsPlayOnly()
     {
         _radio.PowerCheckDelay = TimeSpan.FromMilliseconds(10);
+        _server.StopTogglesLiveStream = false;
+        _server.PlayCapsSupported = false;
         await _radio.ControlAsync(PlayCommand.Stop);
         await _radio.TogglePlayAsync(PlayState.Stopped);
         Assert.Equal(PlayState.Playing, await _radio.GetPlayStateAsync());

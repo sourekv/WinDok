@@ -428,12 +428,30 @@ public sealed class Radio : IDisposable
     }
 
     /// <summary>
-    /// Starts playback from the stopped or idle state. Hama FS2026 V2.11 accepts play (FS_OK) on a
-    /// stopped live stream and does nothing; there stop works as a toggle and starts the stream again
-    /// (measured 15 Nov 2026). So when the radio still stands after play, stop is sent as well.
+    /// Starts playback from the stopped or idle state.
+    /// <para>A live stream (play.caps with Stop but without Pause) is started with stop, which the
+    /// firmware treats as a play / stop toggle. The UNDOK app does the same: its play button sends
+    /// stop whenever the station reports Stop. Play on such a stream answers FS_OK and does nothing
+    /// (Hama FS2026 V2.11, measured 15 Nov 2026).</para>
+    /// <para>Otherwise play is sent; when the radio still stands after <see cref="PowerCheckDelay"/>,
+    /// stop is sent as well.</para>
     /// </summary>
     public async Task StartPlaybackAsync(CancellationToken ct = default)
     {
+        PlayCaps? caps;
+        try
+        {
+            caps = (PlayCaps)await Client.GetNumberAsync(Nodes.PlayCaps, ct).ConfigureAwait(false);
+        }
+        catch (FsapiException ex) when (ex.HttpStatus is null)
+        {
+            caps = null; // firmware without play.caps
+        }
+        if (caps is { } c && c.HasFlag(PlayCaps.Stop) && !c.HasFlag(PlayCaps.Pause))
+        {
+            await Client.SetAsync(Nodes.PlayControl, (long)PlayCommand.Stop, ct).ConfigureAwait(false);
+            return;
+        }
         await ControlAsync(PlayCommand.Play, ct).ConfigureAwait(false);
         await Task.Delay(PowerCheckDelay, ct).ConfigureAwait(false);
         if (await GetPlayStateAsync(ct).ConfigureAwait(false) is PlayState.Stopped or PlayState.Idle)

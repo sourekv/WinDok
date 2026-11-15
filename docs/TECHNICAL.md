@@ -1,6 +1,6 @@
 # WinDok – Technical Documentation
 
-Version 0.4.7. This document explains how WinDok is built and how it talks to the radios. What the app does for the user is in [SPECIFICATION.md](SPECIFICATION.md).
+Version 0.4.8. This document explains how WinDok is built and how it talks to the radios. What the app does for the user is in [SPECIFICATION.md](SPECIFICATION.md).
 
 ## 1. Overview
 
@@ -116,8 +116,10 @@ Requests that need no state (`GET` of info nodes) also work with `?pin=` and no 
 | No `nav.preset.delete` | detected at connect time (see below); the delete button is hidden |
 | No `volumeSteps` | 21 steps assumed |
 | Pause refused on live streams | the buttons follow `play.caps` (2.6); `TogglePlayAsync` still falls back to stop where pause is refused |
-| Play ignored on a stopped or idle live stream (FS2026 V2.11 answers `FS_OK` and does nothing; stop works as a toggle and starts the stream) | `StartPlaybackAsync` sends play, reads `play.status` after `PowerCheckDelay` (1.5 s) and sends stop when the radio still stands |
+| Play ignored on a stopped or idle live stream (FS2026 V2.11 answers `FS_OK` and does nothing; stop works as a toggle and starts the stream) | `StartPlaybackAsync` reads `play.caps` first. With Stop and without Pause (a live stream) it sends stop at once, like UNDOK (see below). Otherwise it sends play, reads `play.status` after `PowerCheckDelay` (1.5 s) and sends stop when the radio still stands |
 | No `play.caps` (older firmware) | `RadioStatus.Caps` is null and every transport button is shown |
+
+**Stop as a play toggle.** In UNDOK 3.3.36 (source 2 in section 12) the handler of the play button reads `play.caps`: when the station reports Stop it sends `play.control = 0` (stop), otherwise 1 (play); pause has a button of its own. The firmware therefore treats stop on a stopped live stream as "start", and this is not a quirk of one model. WinDok follows the same rule for sources without Pause.
 
 **Feature detection by GET.** Action nodes such as `nav.preset.delete` or `play.addPreset` answer a `GET` with some value when they exist. Only `FS_NODE_DOES_NOT_EXIST` means "not supported"; any other FSAPI status counts as supported (`Radio.SupportsPresetDeleteAsync`). This does not work for **list** nodes (`nav.presets`, `sys.caps.validModes`…): they answer a `GET` with `FS_NODE_DOES_NOT_EXIST` even when they exist, so probe them with `LIST_GET_NEXT`.
 
@@ -332,7 +334,7 @@ Saving writes `settings.json.tmp` and then moves it over the file, so a crash ca
 | Area | What is checked |
 |---|---|
 | Client | session creation, wrong PIN (403), session takeover followed by a new session and a retry, `GET_MULTIPLE` and the fallback without it, paged lists, URL building |
-| Radio | info, status, power, modes, volume, mute, EQ, sleep timer (set, read, off, standby when it runs out), clock (read, set every setting, radio without a clock, date/time parsing), play/pause/stop/next, stop as the fallback for a refused pause, stop as the toggle when play is ignored, `play.caps` (per source, missing on old firmware), presets (list, select, store, delete supported / unsupported), browsing (open, up, root, play), navigation after a source change on the radio |
+| Radio | info, status, power, modes, volume, mute, EQ, sleep timer (set, read, off, standby when it runs out), clock (read, set every setting, radio without a clock, date/time parsing), play/pause/stop/next, stop as the fallback for a refused pause, stop as the toggle for live streams and as the fallback when play is ignored, `play.caps` (per source, missing on old firmware), presets (list, select, store, delete supported / unsupported), browsing (open, up, root, play), navigation after a source change on the radio |
 | Discovery | address check (`/devices`, FSAPI answer, other HTTP servers rejected); identity read without a session. The SSDP part is verified manually against the simulator and real radios. |
 | Languages | same keys and placeholders in all dictionaries, every typed `L` member and every key used in XAML and code exists, composed keys exist, language resolution order |
 
@@ -403,5 +405,5 @@ For a new node: add the name to `Nodes`, a typed method to `Radio` with feature 
 ## 12. Sources
 
 1. Measurements on the two Hama radios (FS2026 V2.11.12c and V2.14.20c) with `FsapiCli` and probe programs, read-only unless a section says otherwise.
-2. **UNDOK** for Android, version 3.3.36 (Frontier Smart Technologies), the vendor's phone app. The APK was only read: the names of FSAPI nodes (for example `nav.preset.swap.*`) and the order of the `play.caps` bits (`NodePlayCaps.Operation`). No code, graphics or texts of UNDOK are used in WinDok.
+2. **UNDOK** for Android, version 3.3.36 (Frontier Smart Technologies), the vendor's phone app. The APK was only read: the names of FSAPI nodes (for example `nav.preset.swap.*`), the order of the `play.caps` bits (`NodePlayCaps.Operation`) and which command its play button sends (stop when the station reports Stop). No code, graphics or texts of UNDOK are used in WinDok.
 3. The behaviour of UNDOK on the user's phone, as a comparison (for example the generic DAB picture when the radio sends no cover art).

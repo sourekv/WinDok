@@ -78,10 +78,10 @@ public sealed class FakeRadioServer : IDisposable
     public bool ClockSupported { get; set; }
 
     /// <summary>
-    /// Like Hama FS2026 V2.11: play does nothing on a stopped or idle live stream (but answers FS_OK),
-    /// and stop starts it again (stop works as a toggle).
+    /// Like Hama FS2026 V2.11 (and what the UNDOK app relies on): play does nothing on a stopped or
+    /// idle live stream (but answers FS_OK), and stop starts it again (stop works as a toggle).
     /// </summary>
-    public bool StopTogglesLiveStream { get; set; }
+    public bool StopTogglesLiveStream { get; set; } = true;
 
     /// <summary>netRemote.play.caps; old firmware without it accepts every playback command.</summary>
     public bool PlayCapsSupported { get; set; } = true;
