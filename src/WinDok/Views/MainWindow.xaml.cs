@@ -1,0 +1,88 @@
+using System.ComponentModel;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using WinDok.Localization;
+using WinDok.Services;
+using WinDok.ViewModels;
+
+namespace WinDok.Views;
+
+public partial class MainWindow : Window
+{
+    private readonly MainViewModel _vm;
+
+    public MainWindow()
+    {
+        InitializeComponent();
+        _vm = new MainViewModel
+        {
+            ShowRadioDialog = config => RadioDialog.Show(this, config),
+            Confirm = text => MessageBox.Show(this, text, L.ErrorCaption, MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes,
+        };
+        DataContext = _vm;
+        // First start: look for radios right away.
+        Loaded += async (_, _) => { if (!_vm.HasRadios) await _vm.ScanAsync(); };
+    }
+
+    protected override void OnClosing(CancelEventArgs e)
+    {
+        _vm.Shutdown();
+        base.OnClosing(e);
+    }
+
+    /// <summary>Settings menu: language and theme (saved at once).</summary>
+    private void SettingsButton_Click(object sender, RoutedEventArgs e)
+    {
+        var menu = new ContextMenu { PlacementTarget = SettingsButton, Placement = PlacementMode.Top };
+
+        var language = new MenuItem { Header = L.Get("MenuLanguage") };
+        var system = new MenuItem { Header = L.SameAsWindows, IsChecked = App.Settings.Language is null };
+        system.Click += (_, _) => SetLanguage(null);
+        language.Items.Add(system);
+        language.Items.Add(new Separator());
+        foreach (var lang in L.Languages)
+        {
+            var item = new MenuItem { Header = lang.Name, IsChecked = App.Settings.Language == lang.Code };
+            item.Click += (_, _) => SetLanguage(lang.Code);
+            language.Items.Add(item);
+        }
+        menu.Items.Add(language);
+
+        var theme = new MenuItem { Header = L.Get("MenuTheme") };
+        foreach (var (code, text) in new[] { ((string?)null, L.SameAsWindows), (ThemeManager.LightCode, L.ThemeLight), (ThemeManager.DarkCode, L.ThemeDark) })
+        {
+            var item = new MenuItem { Header = text, IsChecked = App.Settings.Theme == code };
+            item.Click += (_, _) =>
+            {
+                App.Settings.Theme = code;
+                App.SaveSettings();
+                ThemeManager.SetPreference(code);
+            };
+            theme.Items.Add(item);
+        }
+        menu.Items.Add(theme);
+        menu.IsOpen = true;
+    }
+
+    private static void SetLanguage(string? code)
+    {
+        App.Settings.Language = code;
+        App.SaveSettings();
+        L.Current = L.Resolve(code);
+    }
+
+    /// <summary>EQ button: menu of the radio's equalizer presets.</summary>
+    private void EqButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (_vm.Selected is not { } radio) return;
+        var menu = new ContextMenu { PlacementTarget = EqButton, Placement = PlacementMode.Bottom };
+        foreach (var eq in radio.EqOptions)
+        {
+            var item = new MenuItem { Header = eq.Label, IsChecked = eq.IsSelected };
+            item.Click += (_, _) => radio.SelectEqCommand.Execute(eq);
+            menu.Items.Add(item);
+        }
+        menu.IsOpen = true;
+    }
+}

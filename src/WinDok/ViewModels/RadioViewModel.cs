@@ -1,0 +1,490 @@
+using System.Collections.ObjectModel;
+using System.IO;
+using System.Net.Http;
+using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using System.Windows.Threading;
+using WinDok.Fsapi;
+using WinDok.Localization;
+using WinDok.Services;
+
+namespace WinDok.ViewModels;
+
+/// <summary>Button of the source (mode) choice.</summary>
+public sealed class ModeOption : ObservableObject
+{
+    private bool _isSelected;
+
+    public ModeOption(RadioMode mode, ICommand select)
+    {
+        Mode = mode;
+        SelectCommand = select;
+    }
+
+    public RadioMode Mode { get; }
+    public string Display => Mode.Label;
+    public ICommand SelectCommand { get; }
+    public bool IsSelected { get => _isSelected; set => Set(ref _isSelected, value); }
+}
+
+public sealed record PresetEntry(RadioPreset Preset, ICommand SelectCommand)
+{
+    public string Number => Preset.Number.ToString();
+    public string Name => Preset.IsEmpty ? L.EmptyPreset : Preset.Name;
+    public bool IsEmpty => Preset.IsEmpty;
+}
+
+public sealed record NavEntry(NavItem Item, ICommand OpenCommand)
+{
+    public string Name => Item.Name;
+    /// <summary>Folder or play glyph (Segoe Fluent Icons).</summary>
+    public string Glyph => Item.IsFolder ? "" : "";
+    public bool IsFolder => Item.IsFolder;
+}
+
+public sealed class EqOption : ObservableObject
+{
+    private bool _isSelected;
+
+    public EqOption(EqPreset preset) => Preset = preset;
+
+    public EqPreset Preset { get; }
+    public string Label => Preset.Label;
+    public bool IsSelected { get => _isSelected; set => Set(ref _isSelected, value); }
+}
+
+/// <summary>
+/// One radio: connection, state polled every 2 s while the radio is shown, and the commands of
+/// the radio panel (power, source, playback, volume, EQ, presets, browsing).
+/// </summary>
+public sealed class RadioViewModel : ObservableObject, IDisposable
+{
+    private static readonly TimeSpan PollInterval = TimeSpan.FromSeconds(2);
+    private static readonly HttpClient ArtHttp = new() { Timeout = TimeSpan.FromSeconds(8) };
+
+    private readonly Action _configChanged;
+    private readonly DispatcherTimer _timer;
+    private Radio? _radio;
+    private RadioInfo? _info;
+    private bool _connected, _connecting, _polling, _disposed;
+    private bool _isOnline;
+    private string? _error;
+    private RadioStatus _status = new();
+    private long _mode = -1;
+    private int _volume, _volumeMax = 31;
+    private DateTime _volumeHoldUntil;
+    private string _artUri = "";
+    private ImageSource? _artwork;
+    private bool _browseTab;
+    private bool _listLoading;
+    private string? _listMessage;
+    private readonly List<string> _navPath = new();
+    private int _commandsRunning;
+
+    public RadioViewModel(RadioConfig config, Action configChanged)
+    {
+        Config = config;
+        _configChanged = configChanged;
+        _timer = new DispatcherTimer { Interval = PollInterval };
+        _timer.Tick += async (_, _) => await TickAsync();
+
+        PowerCommand = Command(() => Radio.SetPowerAsync(!_status.Power));
+        PlayPauseCommand = Command(() => Radio.TogglePlayAsync(_status.State));
+        StopCommand = Command(() => Radio.ControlAsync(PlayCommand.Stop));
+        NextCommand = Command(() => Radio.ControlAsync(PlayCommand.Next));
+        PreviousCommand = Command(() => Radio.ControlAsync(PlayCommand.Previous));
+        MuteCommand = Command(() => Radio.SetMuteAsync(!_status.Muted));
+        SelectEqCommand = new RelayCommand(p => p is EqOption eq ? RunAsync(() => Radio.SetEqPresetAsync(eq.Preset.Key)) : Task.CompletedTask);
+        ShowPresetsCommand = new RelayCommand(_ => SwitchTab(false));
+        ShowBrowseCommand = new RelayCommand(_ => SwitchTab(true));
+        ReloadListCommand = new RelayCommand(_ => LoadListAsync());
+        NavUpCommand = new RelayCommand(_ => NavigateAsync(() => Radio.GoUpAsync(), () => { if (_navPath.Count > 0) _navPath.RemoveAt(_navPath.Count - 1); }),
+            _ => _navPath.Count > 0);
+        NavHomeCommand = new RelayCommand(_ => NavigateAsync(() => Radio.GoToRootAsync(), () => _navPath.Clear()));
+        L.LanguageChanged += OnLanguageChanged;
+    }
+
+    public RadioConfig Config { get; }
+
+    private Radio Radio => _radio ?? throw new InvalidOperationException("Not connected.");
+
+    // ------------------------------------------------------------------ header
+
+    public string Name => Config.Name is { Length: > 0 } n ? n : Config.RadioName is { Length: > 0 } r ? r : Config.Host;
+
+    public string Subtitle =>
+        _connecting && !_connected ? $"{Config.Host} · {L.Connecting}"
+        : !_isOnline && _error is not null ? $"{Config.Host} · {L.Offline}"
+        : _info is { Version.Length: > 0 } ? $"{Config.Host} · {_info.Version}"
+        : Config.Host;
+
+    public bool IsOnline { get => _isOnline; private set { if (Set(ref _isOnline, value)) RaiseView(); } }
+
+    /// <summary>Last error, shown under the header; cleared by the next successful request.</summary>
+    public string? Error { get => _error; private set { if (Set(ref _error, value)) OnPropertyChanged(nameof(Subtitle)); } }
+
+    public bool Power => _status.Power;
+    public bool ShowPlayer => _isOnline && _status.Power;
+    public bool ShowStandby => _isOnline && !_status.Power;
+
+    // ------------------------------------------------------------------ sources
+
+    public ObservableCollection<ModeOption> Modes { get; } = new();
+
+    public bool HasModes => Modes.Count > 0;
+
+    // ------------------------------------------------------------------ now playing
+
+    public string NowName => _status.Name.Length > 0 ? _status.Name : CurrentModeLabel;
+    public string NowText => _status.Text;
+    public string NowDetail => string.Join(" – ", new[] { _status.Artist, _status.Album }.Where(s => s.Length > 0));
+    public string StateText => L.PlayState(Enum.IsDefined(_status.State) ? _status.State : PlayState.Idle);
+    public bool IsPlaying => _status.State is PlayState.Playing or PlayState.Buffering or PlayState.Rebuffering;
+    public string PlayGlyph => IsPlaying ? "" : "";
+    public ImageSource? Artwork { get => _artwork; private set { if (Set(ref _artwork, value)) OnPropertyChanged(nameof(HasArtwork)); } }
+    public bool HasArtwork => _artwork is not null;
+    public bool HasProgress => _status.Duration > TimeSpan.Zero;
+    public double ProgressMax => Math.Max(1, _status.Duration.TotalSeconds);
+    public double Progress => Math.Min(_status.Position.TotalSeconds, ProgressMax);
+    public string ProgressText => HasProgress ? $"{Time(_status.Position)} / {Time(_status.Duration)}" : "";
+
+    private string CurrentModeLabel => Modes.FirstOrDefault(m => m.Mode.Key == _mode)?.Display ?? "";
+
+    private static string Time(TimeSpan t) => t.TotalHours >= 1 ? t.ToString(@"h\:mm\:ss") : t.ToString(@"m\:ss");
+
+    // ------------------------------------------------------------------ volume and EQ
+
+    public int VolumeMax { get => _volumeMax; private set => Set(ref _volumeMax, value); }
+
+    /// <summary>Bound to the slider (with a binding delay); setting it sends the volume to the radio.</summary>
+    public int Volume
+    {
+        get => _volume;
+        set
+        {
+            value = Math.Clamp(value, 0, VolumeMax);
+            if (!Set(ref _volume, value)) return;
+            _volumeHoldUntil = DateTime.UtcNow.AddSeconds(3);
+            if (_radio is not null) _ = RunAsync(() => Radio.SetVolumeAsync(value), poll: false);
+        }
+    }
+
+    public bool Muted => _status.Muted;
+    public string MuteGlyph => _status.Muted ? "" : "";
+
+    public ObservableCollection<EqOption> EqOptions { get; } = new();
+    public bool HasEq => EqOptions.Count > 0;
+    public string EqLabel => EqOptions.FirstOrDefault(e => e.Preset.Key == _status.EqPreset)?.Label ?? L.EqNone;
+
+    // ------------------------------------------------------------------ presets and browsing
+
+    public ObservableCollection<PresetEntry> Presets { get; } = new();
+    public ObservableCollection<NavEntry> NavItems { get; } = new();
+
+    public bool ShowPresets => !_browseTab;
+    public bool ShowBrowse => _browseTab;
+    public bool ListLoading { get => _listLoading; private set => Set(ref _listLoading, value); }
+    public string? ListMessage { get => _listMessage; private set => Set(ref _listMessage, value); }
+    public string NavPathText => _navPath.Count == 0 ? L.NavTop : string.Join(" › ", _navPath);
+
+    // ------------------------------------------------------------------ commands
+
+    public ICommand PowerCommand { get; }
+    public ICommand PlayPauseCommand { get; }
+    public ICommand StopCommand { get; }
+    public ICommand NextCommand { get; }
+    public ICommand PreviousCommand { get; }
+    public ICommand MuteCommand { get; }
+    public ICommand SelectEqCommand { get; }
+    public ICommand ShowPresetsCommand { get; }
+    public ICommand ShowBrowseCommand { get; }
+    public ICommand ReloadListCommand { get; }
+    public ICommand NavUpCommand { get; }
+    public ICommand NavHomeCommand { get; }
+
+    private RelayCommand Command(Func<Task> action) => new(_ => RunAsync(action), _ => _radio is not null);
+
+    // ------------------------------------------------------------------ lifetime
+
+    /// <summary>The radio is shown: connect and poll.</summary>
+    public void Activate()
+    {
+        _timer.Start();
+        _ = TickAsync();
+    }
+
+    /// <summary>Another radio is shown: stop polling.</summary>
+    public void Deactivate() => _timer.Stop();
+
+    private async Task TickAsync()
+    {
+        if (_disposed) return;
+        if (!_connected) await ConnectAsync();
+        else await PollAsync();
+    }
+
+    private async Task ConnectAsync()
+    {
+        if (_connecting) return;
+        _connecting = true;
+        OnPropertyChanged(nameof(Subtitle));
+        try
+        {
+            _radio ??= new Radio(new FsapiClient(Config.ResolveFsapiUrl(), Config.Pin));
+            _info = await _radio.GetInfoAsync();
+            VolumeMax = Math.Max(1, _info.VolumeSteps - 1);
+            if (_info.FriendlyName.Length > 0 && _info.FriendlyName != Config.RadioName)
+            {
+                Config.RadioName = _info.FriendlyName;
+                _configChanged();
+                OnPropertyChanged(nameof(Name));
+            }
+
+            var modes = await _radio.GetModesAsync();
+            Modes.Clear();
+            foreach (var m in modes.Where(m => m.Selectable))
+                Modes.Add(new ModeOption(m, new RelayCommand(_ => SelectModeAsync(m.Key))));
+            OnPropertyChanged(nameof(HasModes));
+
+            EqOptions.Clear();
+            try
+            {
+                foreach (var eq in await _radio.GetEqPresetsAsync()) EqOptions.Add(new EqOption(eq));
+            }
+            catch (FsapiException)
+            {
+                // No EQ presets on this radio: the EQ button stays hidden.
+            }
+            OnPropertyChanged(nameof(HasEq));
+
+            _connected = true;
+            _mode = -1;
+            await PollAsync();
+        }
+        catch (Exception ex)
+        {
+            Fail(ex);
+        }
+        finally
+        {
+            _connecting = false;
+            OnPropertyChanged(nameof(Subtitle));
+            CommandManager.InvalidateRequerySuggested();
+        }
+    }
+
+    private async Task PollAsync()
+    {
+        if (_polling || _radio is null) return;
+        _polling = true;
+        try
+        {
+            Apply(await _radio.GetStatusAsync());
+            IsOnline = true;
+            if (_commandsRunning == 0) Error = null;
+        }
+        catch (Exception ex)
+        {
+            Fail(ex);
+        }
+        finally
+        {
+            _polling = false;
+        }
+    }
+
+    private void Fail(Exception ex)
+    {
+        if (_disposed) return;
+        Error = L.DescribeError(ex);
+        // A refused command (FS_FAIL…) does not mean the radio is gone; transport errors do.
+        if (ex is not FsapiException { HttpStatus: null }) IsOnline = false;
+    }
+
+    private void Apply(RadioStatus s)
+    {
+        var modeChanged = s.Mode != _mode;
+        var powerChanged = s.Power != _status.Power;
+        _status = s;
+        _mode = s.Mode;
+
+        foreach (var m in Modes) m.IsSelected = m.Mode.Key == s.Mode;
+        foreach (var e in EqOptions) e.IsSelected = e.Preset.Key == s.EqPreset;
+        if (DateTime.UtcNow > _volumeHoldUntil && _volume != s.Volume)
+        {
+            _volume = s.Volume;
+            OnPropertyChanged(nameof(Volume));
+        }
+        RaiseView();
+        _ = LoadArtworkAsync(s.GraphicUri);
+
+        if ((modeChanged || powerChanged) && s.Power)
+        {
+            _navPath.Clear();
+            _ = LoadListAsync();
+        }
+    }
+
+    private void RaiseView()
+    {
+        foreach (var name in new[]
+                 {
+                     nameof(Power), nameof(ShowPlayer), nameof(ShowStandby), nameof(Subtitle), nameof(NowName), nameof(NowText),
+                     nameof(NowDetail), nameof(StateText), nameof(IsPlaying), nameof(PlayGlyph), nameof(HasProgress),
+                     nameof(ProgressMax), nameof(Progress), nameof(ProgressText), nameof(Muted), nameof(MuteGlyph), nameof(EqLabel),
+                 })
+            OnPropertyChanged(name);
+    }
+
+    private void OnLanguageChanged()
+    {
+        RaiseView();
+        OnPropertyChanged(nameof(NavPathText));
+        _ = LoadListAsync();
+    }
+
+    // ------------------------------------------------------------------ actions
+
+    /// <summary>Runs a command against the radio, shows a failure, then refreshes the state.</summary>
+    private async Task RunAsync(Func<Task> action, bool poll = true)
+    {
+        if (_radio is null) return;
+        _commandsRunning++;
+        try
+        {
+            await action();
+            Error = null;
+        }
+        catch (Exception ex)
+        {
+            Fail(ex);
+        }
+        finally
+        {
+            _commandsRunning--;
+        }
+        if (poll) await PollAsync();
+    }
+
+    private Task SelectModeAsync(long key) => RunAsync(() => Radio.SetModeAsync(key));
+
+    private Task SwitchTab(bool browse)
+    {
+        if (_browseTab == browse) return Task.CompletedTask;
+        _browseTab = browse;
+        OnPropertyChanged(nameof(ShowPresets));
+        OnPropertyChanged(nameof(ShowBrowse));
+        return LoadListAsync();
+    }
+
+    private int _listVersion;
+
+    /// <summary>Loads the list of the open tab (presets or the current folder of the browser).</summary>
+    public async Task LoadListAsync()
+    {
+        if (_radio is null || !_connected) return;
+        var version = ++_listVersion;
+        var browse = _browseTab;
+        ListLoading = true;
+        ListMessage = null;
+        try
+        {
+            if (browse)
+            {
+                var items = await _radio.GetNavListAsync();
+                if (version != _listVersion) return;
+                NavItems.Clear();
+                foreach (var item in items)
+                    NavItems.Add(new NavEntry(item, new RelayCommand(_ => OpenNavAsync(item))));
+                ListMessage = items.Count == 0 ? L.Get("NoNavItems") : null;
+            }
+            else
+            {
+                var presets = await _radio.GetPresetsAsync();
+                if (version != _listVersion) return;
+                Presets.Clear();
+                foreach (var p in presets)
+                    Presets.Add(new PresetEntry(p, new RelayCommand(_ => RunAsync(() => Radio.SelectPresetAsync(p.Key)), _ => !p.IsEmpty)));
+                ListMessage = presets.Count == 0 ? L.Get("NoPresets") : null;
+            }
+        }
+        catch (Exception ex)
+        {
+            if (version != _listVersion) return;
+            if (browse) NavItems.Clear(); else Presets.Clear();
+            // A source without presets or browsing answers with an FSAPI error; that is not a failure.
+            ListMessage = ex is FsapiException { HttpStatus: null }
+                ? L.Get(browse ? "NoNavItems" : "NoPresets")
+                : L.DescribeError(ex);
+        }
+        finally
+        {
+            if (version == _listVersion) ListLoading = false;
+            OnPropertyChanged(nameof(NavPathText));
+            CommandManager.InvalidateRequerySuggested();
+        }
+    }
+
+    private Task OpenNavAsync(NavItem item) =>
+        item.IsFolder
+            ? NavigateAsync(() => Radio.OpenFolderAsync(item.Key), () => _navPath.Add(item.Name))
+            : RunAsync(() => Radio.PlayItemAsync(item.Key));
+
+    private async Task NavigateAsync(Func<Task> action, Action onSuccess)
+    {
+        if (_radio is null) return;
+        ListLoading = true;
+        try
+        {
+            await action();
+            onSuccess();
+            Error = null;
+        }
+        catch (Exception ex)
+        {
+            Fail(ex);
+        }
+        await LoadListAsync();
+    }
+
+    // ------------------------------------------------------------------ artwork
+
+    private async Task LoadArtworkAsync(string uri)
+    {
+        if (uri == _artUri) return;
+        _artUri = uri;
+        if (uri.Length == 0 || !Uri.TryCreate(uri, UriKind.Absolute, out var url))
+        {
+            Artwork = null;
+            return;
+        }
+        try
+        {
+            var bytes = await ArtHttp.GetByteArrayAsync(url);
+            if (uri != _artUri) return;
+            var image = new BitmapImage();
+            image.BeginInit();
+            image.CacheOption = BitmapCacheOption.OnLoad;
+            image.DecodePixelWidth = 320;
+            image.StreamSource = new MemoryStream(bytes);
+            image.EndInit();
+            image.Freeze();
+            Artwork = image;
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or NotSupportedException or IOException or InvalidOperationException or ArgumentException)
+        {
+            if (uri == _artUri) Artwork = null;
+        }
+    }
+
+    public void Dispose()
+    {
+        _disposed = true;
+        _listVersion++;
+        _timer.Stop();
+        L.LanguageChanged -= OnLanguageChanged;
+        _radio?.Dispose();
+        _radio = null;
+    }
+}

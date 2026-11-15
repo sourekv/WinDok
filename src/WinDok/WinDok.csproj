@@ -1,0 +1,39 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>WinDok</AssemblyName>
+    <RootNamespace>WinDok</RootNamespace>
+    <ApplicationIcon>Assets\app.ico</ApplicationIcon>
+
+    <Product>WinDok</Product>
+    <AssemblyTitle>WinDok</AssemblyTitle>
+    <Description>Remote control for Frontier Silicon (FSAPI) internet radios</Description>
+    <Version>0.1.0</Version>
+
+    <!-- Single self-contained .exe, no .NET runtime needed on the target PC. -->
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <SelfContained>true</SelfContained>
+    <PublishSingleFile>true</PublishSingleFile>
+    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+    <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
+    <DebugType>embedded</DebugType>
+    <SatelliteResourceLanguages>cs</SatelliteResourceLanguages>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Window title bar icon (the .exe icon comes from ApplicationIcon). -->
+    <Resource Include="Assets\app.ico" />
+    <!-- Language list and one dictionary per language, see Localization/L.cs. -->
+    <EmbeddedResource Include="Languages\*.json" LogicalName="WinDok.Languages.%(Filename)%(Extension)" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\WinDok.Fsapi\WinDok.Fsapi.csproj" />
+  </ItemGroup>
+
+</Project>

@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>WinDok.Fsapi</RootNamespace>
+    <Description>Client for the FSAPI HTTP interface of Frontier Silicon based radios</Description>
+  </PropertyGroup>
+
+</Project>
