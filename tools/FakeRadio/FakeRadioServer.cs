@@ -189,7 +189,7 @@ public sealed class FakeRadioServer : IDisposable
         if (path == "/devices")
             return Xml($"<?xml version=\"1.0\" encoding=\"UTF-8\"?><netRemote><friendlyName>{Esc(FriendlyName)}</friendlyName><version>fake-1.0</version><webfsapi>http://localhost:{Port}/fsapi</webfsapi></netRemote>");
         if (path == "/dd.xml")
-            return Xml($"<?xml version=\"1.0\"?><root xmlns=\"urn:schemas-upnp-org:device-1-0\"><device><friendlyName>{Esc(FriendlyName)}</friendlyName><manufacturer>WinDok test</manufacturer><modelName>FakeRadio</modelName></device></root>");
+            return Xml($"<?xml version=\"1.0\"?><root xmlns=\"urn:schemas-upnp-org:device-1-0\"><device><friendlyName>{Esc(FriendlyName)}</friendlyName><manufacturer>WinDok test</manufacturer><modelName>FakeRadio</modelName><iconList><icon><mimetype>image/bmp</mimetype><width>48</width><height>48</height><url>/art/1.bmp</url></icon><icon><mimetype>image/bmp</mimetype><width>120</width><height>120</height><url>/art/4.bmp</url></icon></iconList></device></root>");
         if (path.StartsWith("/art/", StringComparison.Ordinal))
             return (200, "image/bmp", Artwork(path));
         if (!path.StartsWith("/fsapi/", StringComparison.Ordinal))

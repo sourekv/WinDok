@@ -8,6 +8,7 @@ Windows app (WPF, .NET 8) for remote control of internet radios and speakers wit
 
 - **Discovery**: SSDP/UPnP search on all local networks (`urn:schemas-frontier-silicon-com:undok:fsapi:1`, `…fs_reference:fsapi:1` and DLNA `MediaRenderer`). Each answer is confirmed with `GET /devices`, which gives the radio's name and FSAPI URL. The search runs on its own at the first start and from *Search network*.
 - **Add by IP**: manually by address (`192.168.1.20`, `radio.local:8080` or a full URL `http://…/fsapi`), with a check that FSAPI answers there.
+- **Picture of the radio** in the list and the header: the radio's own icon from its UPnP description (`iconList` in `dd.xml`, port 8080), cached in `%APPDATA%\WinDok\icons\` so it shows while the radio is off.
 - **PIN** per radio, default `1234` (on the radio: network settings → NetRemote PIN).
 - **On / off**, **source** (`netRemote.sys.mode` from the list `netRemote.sys.caps.validModes`).
 - **Now playing**: name, text, artist / album, cover art (`netRemote.play.info.*`), state, progress for tracks with a duration.

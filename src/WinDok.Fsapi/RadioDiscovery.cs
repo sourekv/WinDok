@@ -263,6 +263,53 @@ public static class RadioDiscovery
         }
     }
 
+    /// <summary>
+    /// URL of the radio's own picture from its UPnP description (iconList in dd.xml, on real radios at
+    /// port 8080): the largest icon, PNG preferred. Null when the radio publishes none.
+    /// </summary>
+    public static async Task<Uri?> GetIconUrlAsync(string host, CancellationToken ct = default)
+    {
+        var fsapi = FsapiClient.UrlFromHost(host);
+        var candidates = new List<Uri> { new($"http://{fsapi.Host}:8080/dd.xml") };
+        if (!fsapi.IsDefaultPort && fsapi.Port != 8080) candidates.Add(new Uri($"http://{fsapi.Host}:{fsapi.Port}/dd.xml"));
+        foreach (var description in candidates)
+        {
+            try
+            {
+                var doc = XDocument.Parse(await Http.GetStringAsync(description, ct).ConfigureAwait(false));
+                string? Child(XElement e, string name) => e.Elements().FirstOrDefault(x => x.Name.LocalName == name)?.Value.Trim();
+                var best = doc.Descendants().Where(e => e.Name.LocalName == "icon")
+                    .Select(e => (Url: Child(e, "url"), Width: int.TryParse(Child(e, "width"), out var w) ? w : 0, Mime: Child(e, "mimetype") ?? ""))
+                    .Where(i => !string.IsNullOrEmpty(i.Url))
+                    .OrderByDescending(i => i.Width)
+                    .ThenBy(i => i.Mime == "image/png" ? 0 : 1)
+                    .FirstOrDefault();
+                if (best.Url is not null) return new Uri(description, best.Url);
+            }
+            catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or System.Xml.XmlException or UriFormatException)
+            {
+                ct.ThrowIfCancellationRequested();
+            }
+        }
+        return null;
+    }
+
+    /// <summary>Downloads the radio's picture (see <see cref="GetIconUrlAsync"/>); null when there is none.</summary>
+    public static async Task<byte[]?> DownloadIconAsync(string host, CancellationToken ct = default)
+    {
+        var url = await GetIconUrlAsync(host, ct).ConfigureAwait(false);
+        if (url is null) return null;
+        try
+        {
+            return await Http.GetByteArrayAsync(url, ct).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
+        {
+            ct.ThrowIfCancellationRequested();
+            return null;
+        }
+    }
+
     private static async Task<string?> ReadDescriptionNameAsync(Uri location, CancellationToken ct)
     {
         try

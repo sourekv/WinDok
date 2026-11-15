@@ -106,6 +106,27 @@ public sealed class RadioViewModel : ObservableObject, IDisposable
             _ => _navPath.Count > 0);
         NavHomeCommand = new RelayCommand(_ => NavigateAsync(() => Radio.GoToRootAsync(), () => _navPath.Clear()));
         L.LanguageChanged += OnLanguageChanged;
+        _icon = RadioIcons.LoadCached(Config.Host);
+        _ = RefreshIconAsync();
+    }
+
+    private ImageSource? _icon;
+
+    /// <summary>The radio's own picture (cached, refreshed from the radio at start), or null.</summary>
+    public ImageSource? Icon { get => _icon; private set { if (Set(ref _icon, value)) OnPropertyChanged(nameof(HasIcon)); } }
+
+    public bool HasIcon => _icon is not null;
+
+    private async Task RefreshIconAsync()
+    {
+        try
+        {
+            if (await RadioIcons.RefreshAsync(Config.Host) is { } icon && !_disposed) Icon = icon;
+        }
+        catch (Exception)
+        {
+            // keep the cached picture (or the placeholder) when the radio cannot be reached
+        }
     }
 
     public RadioConfig Config { get; }

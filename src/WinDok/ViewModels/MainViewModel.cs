@@ -176,6 +176,7 @@ public sealed class MainViewModel : ObservableObject
         Selected = null;
         Radios.Remove(radio);
         radio.Dispose();
+        RadioIcons.Forget(radio.Config.Host);
         App.Settings.Radios.Remove(radio.Config);
         App.SaveSettings();
         OnPropertyChanged(nameof(HasRadios));

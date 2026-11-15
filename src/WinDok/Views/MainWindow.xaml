@@ -70,6 +70,20 @@
                 </Trigger>
             </Style.Triggers>
         </Style>
+        <!-- The radio's own picture, or a neutral speaker glyph when it publishes none -->
+        <DataTemplate x:Key="RadioPicture" DataType="{x:Type vm:RadioViewModel}">
+            <Border CornerRadius="6" Background="{DynamicResource PowerOffBrush}" ClipToBounds="True">
+                <Grid>
+                    <TextBlock Text="&#xE7F5;" FontFamily="{StaticResource IconFont}" FontSize="18" HorizontalAlignment="Center"
+                               VerticalAlignment="Center" Foreground="{DynamicResource MutedBrush}"
+                               Visibility="{Binding HasIcon, Converter={StaticResource InvBoolToVis}}"/>
+                    <!-- Product photos have a white background: a white tile keeps them looking right in the dark theme too -->
+                    <Border Background="White" CornerRadius="6" Visibility="{Binding HasIcon, Converter={StaticResource BoolToVis}}">
+                        <Image Source="{Binding Icon}" Stretch="Uniform" Margin="2" RenderOptions.BitmapScalingMode="HighQuality"/>
+                    </Border>
+                </Grid>
+            </Border>
+        </DataTemplate>
     </Window.Resources>
 
     <Grid>
@@ -121,10 +135,17 @@
                          ScrollViewer.HorizontalScrollBarVisibility="Disabled">
                     <ListBox.ItemTemplate>
                         <DataTemplate DataType="{x:Type vm:RadioViewModel}">
-                            <StackPanel>
-                                <TextBlock Text="{Binding Name}" FontSize="13.5" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
-                                <TextBlock Text="{Binding Config.Host}" FontSize="11.5" Foreground="{DynamicResource MutedBrush}"/>
-                            </StackPanel>
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <ContentControl Content="{Binding}" ContentTemplate="{StaticResource RadioPicture}" Width="40" Height="40" Margin="0,0,10,0"/>
+                                <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                    <TextBlock Text="{Binding Name}" FontSize="13.5" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                                    <TextBlock Text="{Binding Config.Host}" FontSize="11.5" Foreground="{DynamicResource MutedBrush}"/>
+                                </StackPanel>
+                            </Grid>
                         </DataTemplate>
                     </ListBox.ItemTemplate>
                 </ListBox>
@@ -151,9 +172,12 @@
                         <ColumnDefinition Width="*"/>
                         <ColumnDefinition Width="Auto"/>
                     </Grid.ColumnDefinitions>
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <ContentControl Content="{Binding}" ContentTemplate="{StaticResource RadioPicture}" Width="64" Height="64" Margin="0,0,14,0"/>
                     <StackPanel VerticalAlignment="Center">
                         <TextBlock Text="{Binding Name}" FontSize="22" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
                         <TextBlock Text="{Binding Subtitle}" FontSize="12" Foreground="{DynamicResource MutedBrush}" Margin="0,3,0,0"/>
+                    </StackPanel>
                     </StackPanel>
                     <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
                         <Button Style="{StaticResource IconButton}" Content="&#xE70F;" ToolTip="{loc:T EditTip}" AutomationProperties.Name="{loc:T EditTip}"

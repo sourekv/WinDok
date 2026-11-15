@@ -13,7 +13,7 @@
     <Product>WinDok</Product>
     <AssemblyTitle>WinDok</AssemblyTitle>
     <Description>Remote control for Frontier Silicon (FSAPI) internet radios</Description>
-    <Version>0.2.0</Version>
+    <Version>0.3.0</Version>
 
     <!-- Single self-contained .exe, no .NET runtime needed on the target PC. -->
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>

@@ -15,7 +15,7 @@ for (var i = 0; i < args.Length; i++)
 
 if (rest.Count == 0)
 {
-    Console.WriteLine("Usage: FsapiCli scan | ssdp | info|status|modes|presets|nav|eq <host> | get|list <host> <node> | set <host> <node> <value> [--pin 1234]");
+    Console.WriteLine("Usage: FsapiCli scan | ssdp | info|icon|status|modes|presets|nav|eq <host> | get|list <host> <node> | set <host> <node> <value> [--pin 1234]");
     return 1;
 }
 
@@ -46,6 +46,9 @@ try
         case "info":
             var info = await radio.GetInfoAsync();
             Console.WriteLine($"FSAPI:   {url}\nSession: {radio.Client.SessionId}\nName:    {info.FriendlyName}\nVersion: {info.Version}\nId:      {info.RadioId}\nVolume steps: {info.VolumeSteps}");
+            break;
+        case "icon":
+            Console.WriteLine(await RadioDiscovery.GetIconUrlAsync(rest[1]) is { } icon ? icon : "(no icon)");
             break;
         case "status":
             Console.WriteLine(await radio.GetStatusAsync());
