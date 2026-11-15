@@ -77,7 +77,8 @@ dotnet run --project tools/FsapiCli -- list 192.168.1.20 netRemote.sys.caps.vali
 
 - Tests (`dotnet test`): the FSAPI client and all radio operations against the simulated radio (sessions and session takeover, wrong PIN, `GET_MULTIPLE` and the fallback without it, paged lists, sources, presets, browsing including a source change on the radio itself, play/pause/stop/next, EQ, address check) and completeness of the cs/en dictionaries.
 - The real app against the simulated radio: SSDP discovery on the first start, all panel controls, the add dialog, the wrong-PIN message, the light and dark theme.
-- **Not verified on a real radio.** No Frontier Silicon radio was reachable during development. The protocol follows the publicly documented FSAPI. Real radios may differ in details: some firmware returns presets or the browser only in some sources, the number of volume steps and the set of sources vary, and older firmware has no `GET_MULTIPLE` or `nav.status` (both are handled). If something behaves differently on a specific radio, `FsapiCli` (e.g. `ssdp`, `status`, `list …`) shows what the radio actually sends.
+- **Real radio** (user test, version 0.1.0): SSDP discovery over Wi-Fi, power on / standby, volume, presets and removing a radio from the list work; no problems found in the rest of the controls.
+- Radios differ in details: some firmware returns presets or the browser only in some sources, the number of volume steps and the set of sources vary, and older firmware has no `GET_MULTIPLE` or `nav.status` (both are handled). If something behaves differently on a specific radio, `FsapiCli` (e.g. `ssdp`, `status`, `list …`) shows what the radio actually sends.
 
 ## Project layout
 
