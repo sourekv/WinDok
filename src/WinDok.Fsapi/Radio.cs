@@ -17,6 +17,7 @@ public static class Nodes
 
     public const string PlayStatus = "netRemote.play.status";
     public const string PlayControl = "netRemote.play.control";
+    public const string PlayCaps = "netRemote.play.caps";
     public const string PlayPosition = "netRemote.play.position";
     public const string InfoName = "netRemote.play.info.name";
     public const string InfoText = "netRemote.play.info.text";
@@ -56,6 +57,38 @@ public enum PlayState
     Rebuffering = 4,
     Error = 5,
     Stopped = 6,
+}
+
+/// <summary>
+/// netRemote.play.caps: what the current source and station allow, one bit per operation. The bit
+/// order comes from the vendor's phone app (NodePlayCaps.Operation, bit = 1 &lt;&lt; ordinal). Measured on
+/// FS2026 V2.11: a live internet stream reports Stop | AddPreset (2050), DAB SkipNext | SkipPrevious |
+/// AddPreset (2060), and the radio refuses the operations that are missing.
+/// </summary>
+[Flags]
+public enum PlayCaps : long
+{
+    None = 0,
+    Pause = 1 << 0,
+    Stop = 1 << 1,
+    SkipNext = 1 << 2,
+    SkipPrevious = 1 << 3,
+    FastForward = 1 << 4,
+    Rewind = 1 << 5,
+    Shuffle = 1 << 6,
+    Repeat = 1 << 7,
+    Seek = 1 << 8,
+    ApplyFeedback = 1 << 9,
+    Scrobbling = 1 << 10,
+    AddPreset = 1 << 11,
+    ThumbsUp = 1 << 12,
+    ThumbsDown = 1 << 13,
+    SkipForward = 1 << 14,
+    SkipBackward = 1 << 15,
+    RepeatOne = 1 << 16,
+
+    /// <summary>The operations of the transport buttons (pause, stop, next, previous).</summary>
+    Transport = Pause | Stop | SkipNext | SkipPrevious,
 }
 
 /// <summary>Values of netRemote.play.control.</summary>
@@ -117,6 +150,11 @@ public sealed record RadioStatus
 
     /// <summary>Seconds until the sleep timer puts the radio into standby; 0 = off, -1 = no sleep timer.</summary>
     public int SleepSeconds { get; init; } = -1;
+
+    /// <summary>netRemote.play.caps, or null when the firmware does not report it (then assume everything).</summary>
+    public PlayCaps? Caps { get; init; }
+
+    public bool Can(PlayCaps operation) => Caps is not { } caps || (caps & operation) == operation;
 }
 
 /// <summary>One entry of netRemote.sys.caps.clockSourceList (DAB, FM, NETWORK, NO_UPDATE…).</summary>
@@ -153,7 +191,7 @@ public sealed class Radio : IDisposable
     {
         Nodes.Power, Nodes.Mode, Nodes.Volume, Nodes.Mute, Nodes.PlayStatus,
         Nodes.InfoName, Nodes.InfoText, Nodes.InfoArtist, Nodes.InfoAlbum, Nodes.InfoGraphic,
-        Nodes.InfoDuration, Nodes.PlayPosition, Nodes.EqPreset, Nodes.Sleep,
+        Nodes.InfoDuration, Nodes.PlayPosition, Nodes.EqPreset, Nodes.Sleep, Nodes.PlayCaps,
     };
 
     private static readonly string[] ClockNodes =
@@ -206,6 +244,7 @@ public sealed class Radio : IDisposable
             Position = TimeSpan.FromMilliseconds(Get(v, Nodes.PlayPosition).Number),
             EqPreset = v.TryGetValue(Nodes.EqPreset, out var eq) ? eq.Number : -1,
             SleepSeconds = v.TryGetValue(Nodes.Sleep, out var sleep) ? (int)Math.Max(0, sleep.Number) : -1,
+            Caps = v.TryGetValue(Nodes.PlayCaps, out var caps) ? (PlayCaps)caps.Number : null,
         };
     }
 

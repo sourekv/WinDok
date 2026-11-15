@@ -1,6 +1,6 @@
 # WinDok – Functional Specification
 
-Version 0.4.0 · Windows 10/11 desktop application for remote control of internet radios with a Frontier Silicon chip.
+Version 0.4.5 · Windows 10/11 desktop application for remote control of internet radios with a Frontier Silicon chip.
 
 This document describes **what** the app does from the user's point of view. How it is built is in [TECHNICAL.md](TECHNICAL.md). UI texts are quoted from the English dictionary (`en.json`); the Czech texts are equivalent.
 
@@ -109,7 +109,14 @@ See section 6. The address can be:
 - **Artist – Album**, when the radio sends them.
 - **State**: *Idle*, *Buffering…*, *Playing*, *Paused*, *Playback error*, *Stopped*.
 - **Progress** bar with `m:ss / m:ss` for tracks with a known length (media player, podcasts). Live streams have none.
-- **Buttons**: ⏮ *Previous*, ⏯ *Play / pause* (accent), ⏹ *Stop*, ⏭ *Next*. Live streams usually cannot pause; then *pause* stops the stream. *Previous* / *Next* move through presets or tracks, depending on the source and the radio.
+- **Buttons**: ⏮ *Previous*, ⏯ *Play / pause* (accent), ⏹ *Stop*, ⏭ *Next*. Only the buttons the radio allows for the current source and station are shown; the radio reports them itself (`play.caps`). *Previous* / *Next* move through stations or tracks.
+
+| Source (Hama FS2026) | Buttons while playing |
+|---|---|
+| Internet radio (live stream) | *Stop* only. A live stream cannot pause; after *Stop* the *Play* button appears. |
+| DAB | *Previous*, *Next* only. A broadcast can neither pause nor stop; turn the volume down, mute it, or switch the source. |
+| Music player and other sources that report it | all four |
+| Radios that do not report it (older firmware) | all four |
 
 ## 6. Add / Edit radio dialog
 
@@ -197,7 +204,10 @@ Settings the radio does not have are hidden. Setting the time by hand is not off
 | Other FSAPI status (`FS_FAIL`…) | *The radio refused the command.* |
 | Anything else | *Error: {message}* |
 
-- A refused command does not mark the radio as unavailable. Network errors do (*Unavailable* under the name); the app keeps trying every 2 s and recovers on its own.
+- A refused command does not mark the radio as unavailable.
+- A single dropped connection is ignored (only logged).
+- Two network errors in a row mark the radio as unavailable (*Unavailable* under the name). The app keeps trying every 2 s and recovers on its own.
+- The diagnostic log `winDok.log` next to `settings.json` records start, exit, unhandled errors and connection failures with their cause.
 
 ## 12. Control sessions and other controllers
 

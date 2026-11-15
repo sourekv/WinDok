@@ -240,6 +240,17 @@ public sealed class RadioViewModel : ObservableObject, IDisposable
     public string StateText => L.PlayState(Enum.IsDefined(_status.State) ? _status.State : PlayState.Idle);
     public bool IsPlaying => _status.State is PlayState.Playing or PlayState.Buffering or PlayState.Rebuffering;
     public string PlayGlyph => IsPlaying ? "" : "";
+
+    // Transport buttons by netRemote.play.caps: the radio refuses what the source cannot do (a live
+    // stream cannot pause, DAB can neither pause nor stop). Firmware without play.caps shows all.
+    private PlayCaps? _caps;
+    private bool Can(PlayCaps operation) => _caps is not { } caps || (caps & operation) == operation;
+
+    /// <summary>Play is always possible when nothing plays; pause only where the source allows it.</summary>
+    public bool ShowPlayPause => !IsPlaying || Can(PlayCaps.Pause);
+    public bool ShowStop => Can(PlayCaps.Stop);
+    public bool ShowNext => Can(PlayCaps.SkipNext);
+    public bool ShowPrevious => Can(PlayCaps.SkipPrevious);
     public ImageSource? Artwork { get => _artwork; private set { if (Set(ref _artwork, value)) OnPropertyChanged(nameof(HasArtwork)); } }
     public bool HasArtwork => _artwork is not null;
     public bool HasProgress => _status.Duration > TimeSpan.Zero;
@@ -487,6 +498,12 @@ public sealed class RadioViewModel : ObservableObject, IDisposable
     {
         var modeChanged = s.Mode != _mode;
         var powerChanged = s.Power != _status.Power;
+        // While a station (re)buffers the radio reports no transport operations at all; keep the
+        // buttons of the same source instead of letting them blink away.
+        _caps = s.Caps is { } caps && (caps & PlayCaps.Transport) == 0 && !modeChanged && _caps is not null
+                && s.State is PlayState.Buffering or PlayState.Rebuffering
+            ? _caps
+            : s.Caps;
         _status = s;
         _mode = s.Mode;
 
@@ -515,6 +532,7 @@ public sealed class RadioViewModel : ObservableObject, IDisposable
                      nameof(NowDetail), nameof(StateText), nameof(IsPlaying), nameof(PlayGlyph), nameof(HasProgress),
                      nameof(ProgressMax), nameof(Progress), nameof(ProgressText), nameof(Muted), nameof(MuteGlyph), nameof(EqLabel),
                      nameof(HasSleep), nameof(SleepOn), nameof(SleepText),
+                     nameof(ShowPlayPause), nameof(ShowStop), nameof(ShowNext), nameof(ShowPrevious),
                  })
             OnPropertyChanged(name);
     }

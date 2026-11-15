@@ -77,6 +77,9 @@ public sealed class FakeRadioServer : IDisposable
     /// <summary>netRemote.sys.clock.* and netRemote.sys.sleep; radios without a clock do not know them.</summary>
     public bool ClockSupported { get; set; }
 
+    /// <summary>netRemote.play.caps; old firmware without it accepts every playback command.</summary>
+    public bool PlayCapsSupported { get; set; } = true;
+
     public Uri BaseUrl => new($"http://localhost:{Port}/");
 
     public bool Clock24Hour { get { lock (_lock) return _clock24; } }
@@ -319,6 +322,7 @@ public sealed class FakeRadioServer : IDisposable
             case "netremote.sys.clock.utcoffset" when ClockSupported: return (ok, $"<s32>{_utcOffset}</s32>");
             case "netremote.sys.clock.dst" when ClockSupported: return (ok, U8(_dst ? 1 : 0));
             case "netremote.play.status": return (ok, U8(_power ? _playStatus : 0));
+            case "netremote.play.caps" when PlayCapsSupported: return (ok, U32(_power ? PlayCaps(CurrentMode) : 0));
             case "netremote.play.info.name": return (ok, Str(_power ? _name : ""));
             case "netremote.play.info.text": return (ok, Str(_power ? _text : ""));
             case "netremote.play.info.artist": return (ok, Str(_power ? _artist : ""));
@@ -573,9 +577,24 @@ public sealed class FakeRadioServer : IDisposable
         }
     }
 
+    /// <summary>
+    /// Bits of netRemote.play.caps like a Hama FS2026 V2.11: a live internet stream can stop (2050),
+    /// DAB and FM can only skip stations (2060), the music player can do all; bit 11 = add preset.
+    /// </summary>
+    private static int PlayCaps(ModeDef m) => m.Id switch
+    {
+        "IR" => 0x802,
+        "DAB" or "FM" => 0x80C,
+        _ when m.Tracks => 0x80F,
+        _ => 0x2,
+    };
+
     private string Control(int command)
     {
         var m = CurrentMode;
+        // bits: pause 0, stop 1, next 2, previous 3 (play has no bit)
+        var bit = command switch { 2 => 0x1, 0 => 0x2, 3 => 0x4, 4 => 0x8, _ => 0 };
+        if (PlayCapsSupported && bit != 0 && (PlayCaps(m) & bit) == 0) return "FS_FAIL";
         switch (command)
         {
             case 0: _playStatus = 6; return "FS_OK";            // stop

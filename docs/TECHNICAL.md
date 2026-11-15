@@ -1,6 +1,6 @@
 # WinDok – Technical Documentation
 
-Version 0.4.0. This document explains how WinDok is built and how it talks to the radios. What the app does for the user is in [SPECIFICATION.md](SPECIFICATION.md).
+Version 0.4.5. This document explains how WinDok is built and how it talks to the radios. What the app does for the user is in [SPECIFICATION.md](SPECIFICATION.md).
 
 ## 1. Overview
 
@@ -77,6 +77,7 @@ HTTP status codes: **403** = wrong PIN; **404** on a request with `sid` = the se
 | | `netRemote.sys.audio.eqPreset`, `netRemote.sys.caps.eqPresets` | EQ preset; list (`label`) |
 | Playback | `netRemote.play.status` | 0 idle, 1 buffering, 2 playing, 3 paused, 4 rebuffering, 5 error, 6 stopped |
 | | `netRemote.play.control` | 0 stop, 1 play, 2 pause, 3 next, 4 previous |
+| | `netRemote.play.caps` | bit mask of what the current source and station allow (see 2.6); read with the status |
 | | `netRemote.play.info.name`, `.text`, `.artist`, `.album`, `.graphicUri`, `.duration` | now playing (duration in ms) |
 | | `netRemote.play.position` | position in ms |
 | Navigation | `netRemote.nav.state` | must be set to 1 before any other `nav.*` request; the radio resets it on every source change |
@@ -116,9 +117,47 @@ Requests that need no state (`GET` of info nodes) also work with `?pin=` and no 
 | Navigation switched off behind the app's back (source changed on the radio) | `WithNavAsync` catches `FS_NODE_BLOCKED`, sets `nav.state = 1` again and repeats once |
 | No `nav.preset.delete` | detected at connect time (see below); the delete button is hidden |
 | No `volumeSteps` | 21 steps assumed |
-| Pause refused on live streams | `TogglePlayAsync` sends stop instead |
+| Pause refused on live streams | the buttons follow `play.caps` (2.6); `TogglePlayAsync` still falls back to stop where pause is refused |
+| No `play.caps` (older firmware) | `RadioStatus.Caps` is null and every transport button is shown |
 
 **Feature detection by GET.** Action nodes such as `nav.preset.delete` or `play.addPreset` answer a `GET` with some value when they exist. Only `FS_NODE_DOES_NOT_EXIST` means "not supported"; any other FSAPI status counts as supported (`Radio.SupportsPresetDeleteAsync`). This does not work for **list** nodes (`nav.presets`, `sys.caps.validModes`…): they answer a `GET` with `FS_NODE_DOES_NOT_EXIST` even when they exist, so probe them with `LIST_GET_NEXT`.
+
+### 2.6 Playback capabilities (`netRemote.play.caps`)
+
+The radio reports in `play.caps` which playback operations the current source and station allow. It refuses (`FS_FAIL`) the operations whose bit is missing. Before 0.4.5 this showed up as a seemingly random *The radio refused the command*: it depended on the source that was playing.
+
+The bit order comes from the vendor's phone app: the enum `NodePlayCaps.Operation` in the UNDOK APK, where the bit is `1 << ordinal`.
+
+| Bit | Value | Operation | | Bit | Value | Operation |
+|---|---|---|---|---|---|---|
+| 0 | 1 | Pause | | 9 | 512 | ApplyFeedback |
+| 1 | 2 | Stop | | 10 | 1024 | Scrobbling |
+| 2 | 4 | SkipNext | | 11 | 2048 | AddPreset |
+| 3 | 8 | SkipPrevious | | 12 | 4096 | ThumbsUp |
+| 4 | 16 | FastForward | | 13 | 8192 | ThumbsDown |
+| 5 | 32 | Rewind | | 14 | 16384 | SkipForward |
+| 6 | 64 | Shuffle | | 15 | 32768 | SkipBackward |
+| 7 | 128 | Repeat | | 16 | 65536 | RepeatOne |
+| 8 | 256 | Seek | | | | |
+
+Play has no bit; it is always possible when nothing plays.
+
+**Measured on Hama FS2026 V2.11.12c (radio A, 15 Nov 2026):**
+
+| Source | `play.caps` | Bits | Pause | Stop | Next / previous |
+|---|---|---|---|---|---|
+| Internet radio, live stream playing | 2050 | Stop, AddPreset | refused | ✓ | – |
+| Internet radio, buffering | 2048 | AddPreset | – | – | – |
+| DAB | 2060 | SkipNext, SkipPrevious, AddPreset | refused | refused | ✓ |
+
+Both refusals were checked by sending the command: the radio answered `FS_FAIL` and kept playing.
+
+**In the app:**
+
+- `RadioViewModel` shows only the buttons the source allows (`ShowPlayPause`, `ShowStop`, `ShowNext`, `ShowPrevious`).
+- *Play / pause* is shown when nothing plays, and while playing only with the Pause bit.
+- While a station buffers, the radio reports no transport bits at all. Then the last caps of the same source are kept, so the buttons do not blink away.
+- Not verified yet: the music player, Spotify and Bluetooth, the sources where pausing should work.
 
 ## 3. Discovery (`RadioDiscovery`)
 
@@ -201,7 +240,16 @@ Overlapping polls are skipped (`_polling`).
 
 **Commands** go through `RunAsync`: run the action, clear or show the error, then poll at once (except volume and presets). The error line is cleared on a successful poll only when no command is running.
 
-**Online / offline.** `Fail` shows the error text. Only transport errors (anything that is not an `FsapiException` without an HTTP status) set `IsOnline = false`. An FSAPI refusal keeps the radio online.
+**Online / offline.** `Fail` shows the error text. An FSAPI refusal (an `FsapiException` without an HTTP status) keeps the radio online.
+
+Transport errors (no answer, connection dropped) are counted:
+
+- A single one is only logged, with its inner cause; the player stays visible.
+- Two in a row set `IsOnline = false`.
+- Any successful poll or command resets the count.
+- A failed connect and an HTTP error such as 403 go offline at once.
+
+Some radios drop a single HTTP connection now and then, e.g. around stopping a live stream.
 
 **Lists.** `LoadListAsync` loads the open tab. A version counter (`_listVersion`) drops results of an older load when the user switched tab or source meanwhile. An FSAPI error on the list means "this source has none", not a failure. Folder navigation calls `Radio.OpenFolderAsync` / `GoUpAsync` / `GoToRootAsync`, keeps the path of names locally, and reloads the list.
 
@@ -285,7 +333,7 @@ Saving writes `settings.json.tmp` and then moves it over the file, so a crash ca
 | Area | What is checked |
 |---|---|
 | Client | session creation, wrong PIN (403), session takeover → new session, retry, `GET_MULTIPLE` and the fallback without it, paged lists, URL building |
-| Radio | info, status, power, modes, volume, mute, EQ, sleep timer (set, read, off, standby when it runs out), clock (read, set every setting, radio without a clock, date/time parsing), play/pause/stop/next, pause → stop fallback, presets (list, select, store, delete supported / unsupported), browsing (open, up, root, play), navigation after a source change on the radio |
+| Radio | info, status, power, modes, volume, mute, EQ, sleep timer (set, read, off, standby when it runs out), clock (read, set every setting, radio without a clock, date/time parsing), play/pause/stop/next, pause → stop fallback, `play.caps` (per source, missing on old firmware), presets (list, select, store, delete supported / unsupported), browsing (open, up, root, play), navigation after a source change on the radio |
 | Discovery | address check (`/devices`, FSAPI answer, other HTTP servers rejected); identity read without a session. The SSDP part is verified manually against the simulator and real radios. |
 | Languages | same keys and placeholders in all dictionaries, every typed `L` member and every key used in XAML and code exists, composed keys exist, language resolution order |
 
@@ -305,7 +353,13 @@ Test hooks: `StealSession()` (simulates another controller), `ChangeModeLocally(
 
 It also simulates the clock (local time from UTC + offset + DST, mode, source list, offset, DST) and the sleep timer, which puts the radio into standby when it runs out.
 
-Command-line options: `--pin`, `--name`, `--no-multiple`, `--no-preset-delete`, `--no-clock`, `--no-ssdp`.
+It reports `play.caps` like the FS2026 and refuses the commands that are missing:
+
+- internet radio: stop;
+- DAB / FM: next / previous;
+- music player: everything.
+
+Command-line options: `--pin`, `--name`, `--no-multiple`, `--no-preset-delete`, `--no-clock`, `--no-play-caps`, `--no-ssdp`.
 
 ### 8.3 FsapiCli
 

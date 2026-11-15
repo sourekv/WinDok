@@ -159,6 +159,7 @@ public sealed class FsapiTests : IDisposable
     [Fact]
     public async Task StorePreset_PutsPlayingStationIntoSlot()
     {
+        _server.PlayCapsSupported = false; // a live stream cannot skip on real radios
         await _radio.ControlAsync(PlayCommand.Next); // now "Classic Hits 80s"
         var before = await _radio.GetPresetsAsync();
         Assert.True(before[8].IsEmpty);
@@ -253,6 +254,7 @@ public sealed class FsapiTests : IDisposable
     [Fact]
     public async Task NextPrevious_ChangeStation()
     {
+        _server.PlayCapsSupported = false; // a live stream cannot skip on real radios
         await _radio.ControlAsync(PlayCommand.Next);
         Assert.Equal("Classic Hits 80s", _server.PlayName);
         await _radio.ControlAsync(PlayCommand.Previous);
@@ -390,5 +392,32 @@ public sealed class FsapiTests : IDisposable
         // The last poll still said "playing": the toggle must play, not pause.
         await _radio.TogglePlayAsync(PlayState.Playing);
         Assert.Equal(PlayState.Playing, await _radio.GetPlayStateAsync());
+    }
+
+    [Fact]
+    public async Task PlayCaps_LiveStreamCanStopOnly_DabCanOnlySkip()
+    {
+        var ir = await _radio.GetStatusAsync();
+        Assert.Equal(PlayCaps.Stop | PlayCaps.AddPreset, ir.Caps);
+        Assert.False(ir.Can(PlayCaps.Pause));
+        Assert.True(ir.Can(PlayCaps.Stop));
+
+        await _radio.SetModeAsync(3); // DAB
+        var dab = await _radio.GetStatusAsync();
+        Assert.False(dab.Can(PlayCaps.Stop));
+        Assert.True(dab.Can(PlayCaps.SkipNext | PlayCaps.SkipPrevious));
+        await Assert.ThrowsAsync<FsapiException>(() => _radio.Client.SetAsync(Nodes.PlayControl, (long)PlayCommand.Stop));
+
+        await _radio.SetModeAsync(2); // music player
+        Assert.True((await _radio.GetStatusAsync()).Can(PlayCaps.Transport));
+    }
+
+    [Fact]
+    public async Task PlayCaps_MissingOnOldFirmware_AllowsEverything()
+    {
+        _server.PlayCapsSupported = false;
+        var status = await _radio.GetStatusAsync();
+        Assert.Null(status.Caps);
+        Assert.True(status.Can(PlayCaps.Transport));
     }
 }
