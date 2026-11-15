@@ -1,6 +1,6 @@
 # WinDok – Functional Specification
 
-Version 0.4.8 · Windows 10/11 desktop application for remote control of internet radios with a Frontier Silicon chip.
+Version 0.4.9 · Windows 10/11 desktop application for remote control of internet radios with a Frontier Silicon chip.
 
 This document describes **what** the app does from the user's point of view. How it is built is in [TECHNICAL.md](TECHNICAL.md). UI texts are quoted from the English dictionary (`en.json`); the Czech texts are equivalent.
 
@@ -44,7 +44,7 @@ From top to bottom:
 3. **Search network** (accent button): starts discovery (section 4.1). While it runs, a progress bar and *Searching the network for radios…* appear under the buttons.
 4. **+ Add by IP…**: opens the *Add radio* dialog (section 6).
 5. Status line with the result of the last search: *Radios found: {found}, new: {new}*, the hint from *ScanNothing*, or *Search failed: {message}*.
-6. **Settings**: menu with *Language* and *Theme* (sections 9, 10).
+6. **Settings**: menu with *Language*, *Theme* (sections 9, 10) and *Diagnostic log* (section 11).
 
 Selecting a radio in the list shows it in the main area. The selection is remembered and restored at the next start.
 
@@ -207,7 +207,7 @@ Settings the radio does not have are hidden. Setting the time by hand is not off
 - A refused command does not mark the radio as unavailable.
 - A single dropped connection is ignored (only logged).
 - Two network errors in a row mark the radio as unavailable (*Unavailable* under the name). The app keeps trying every 2 s and recovers on its own.
-- The diagnostic log `winDok.log` next to `settings.json` records start, exit, unhandled errors and connection failures with their cause.
+- *Settings*, *Diagnostic log* (a check mark, off by default) switches the log `winDok.log` next to `settings.json` on and off. When on, it records start, exit, unhandled errors and connection failures with their cause; the file is cut back when it grows over 256 kB. When off, nothing is written and an existing file is left as it is. The menu item shows the path of the file as a tooltip. The choice is saved.
 
 ## 12. Control sessions and other controllers
 

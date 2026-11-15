@@ -10,6 +10,8 @@ public partial class App : Application
 
     protected override void OnStartup(StartupEventArgs e)
     {
+        Settings = AppSettings.Load();
+        AppLog.Enabled = Settings.Logging;
         AppLog.Write($"Start, version {AppLog.Version}, process {Environment.ProcessId}");
         DispatcherUnhandledException += (_, args) =>
         {
@@ -27,7 +29,6 @@ public partial class App : Application
         };
         SessionEnding += (_, args) => AppLog.Write($"Windows session ending ({args.ReasonSessionEnding})");
         Exit += (_, args) => AppLog.Write($"Exit, code {args.ApplicationExitCode}");
-        Settings = AppSettings.Load();
         // WINDOK_LANG=cs|en overrides the start language for testing (not saved).
         L.Current = L.Resolve(Environment.GetEnvironmentVariable("WINDOK_LANG") is { Length: > 0 } forced && L.IsSupported(forced)
             ? forced

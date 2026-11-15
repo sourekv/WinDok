@@ -7,7 +7,8 @@ namespace WinDok.Services;
 /// <summary>
 /// Small diagnostic log next to settings.json (winDok.log): start, exit with its reason, and every
 /// unhandled exception with its stack trace, so an unexpected close can be explained afterwards.
-/// The file is cut back to its last part when it grows over 256 kB.
+/// The file is cut back to its last part when it grows over 256 kB. Nothing is written unless the
+/// user switches the log on (Settings menu); it is off by default.
 /// </summary>
 public static class AppLog
 {
@@ -16,8 +17,12 @@ public static class AppLog
 
     public static string FilePath => Path.Combine(Path.GetDirectoryName(AppSettings.FilePath)!, "winDok.log");
 
+    /// <summary>Set from the settings at start and by the Settings menu.</summary>
+    public static bool Enabled { get; set; }
+
     public static void Write(string text)
     {
+        if (!Enabled) return;
         try
         {
             lock (Gate)

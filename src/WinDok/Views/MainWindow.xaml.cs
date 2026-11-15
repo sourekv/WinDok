@@ -64,6 +64,18 @@ public partial class MainWindow : Window
             theme.Items.Add(item);
         }
         menu.Items.Add(theme);
+
+        menu.Items.Add(new Separator());
+        var logging = new MenuItem { Header = L.Get("MenuLogging"), IsCheckable = true, IsChecked = App.Settings.Logging, ToolTip = AppLog.FilePath };
+        logging.Click += (_, _) =>
+        {
+            if (!logging.IsChecked) AppLog.Write("Log switched off");
+            App.Settings.Logging = logging.IsChecked;
+            AppLog.Enabled = logging.IsChecked;
+            App.SaveSettings();
+            if (logging.IsChecked) AppLog.Write($"Log switched on, version {AppLog.Version}, process {Environment.ProcessId}");
+        };
+        menu.Items.Add(logging);
         menu.IsOpen = true;
     }
 

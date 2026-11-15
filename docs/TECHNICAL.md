@@ -1,6 +1,6 @@
 # WinDok – Technical Documentation
 
-Version 0.4.8. This document explains how WinDok is built and how it talks to the radios. What the app does for the user is in [SPECIFICATION.md](SPECIFICATION.md).
+Version 0.4.9. This document explains how WinDok is built and how it talks to the radios. What the app does for the user is in [SPECIFICATION.md](SPECIFICATION.md).
 
 ## 1. Overview
 
@@ -299,6 +299,7 @@ Some radios drop a single HTTP connection now and then, e.g. around stopping a l
 | Field | Meaning |
 |---|---|
 | `Language`, `Theme` | `null` = follow Windows; `"cs"`/`"en"`, `"light"`/`"dark"` |
+| `Logging` | `true` = write `winDok.log` (`AppLog.Enabled`); `false` by default, then `AppLog.Write` does nothing |
 | `Host` | what the user typed or discovery found; the key of the radio |
 | `FsapiUrl` | from `/devices`; `null` = derived from `Host` (`ResolveFsapiUrl`) |
 | `Name` | the user's name; `null` = `RadioName` |

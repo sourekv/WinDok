@@ -37,6 +37,9 @@ public class AppSettings
     /// <summary>"light" or "dark" chosen by the user, or null to follow the Windows app mode.</summary>
     public string? Theme { get; set; }
 
+    /// <summary>Whether the diagnostic log (winDok.log) is written; off by default.</summary>
+    public bool Logging { get; set; }
+
     public List<RadioConfig> Radios { get; set; } = new();
 
     /// <summary>Host of the radio selected when the app was closed.</summary>
