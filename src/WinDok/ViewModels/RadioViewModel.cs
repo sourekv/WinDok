@@ -160,10 +160,7 @@ public sealed class RadioViewModel : ObservableObject, IDisposable
     /// <summary>Asks a yes/no question (set by the main window); without it nothing is overwritten.</summary>
     public static Func<string, bool>? Confirm { get; set; }
 
-    /// <summary>
-    /// Stores the playing station into a preset slot; an occupied slot is overwritten only after
-    /// confirmation. The radio needs a moment before the list shows the new name.
-    /// </summary>
+    /// <summary>Empties a preset slot after confirmation (firmware with netRemote.nav.preset.delete only).</summary>
     private async Task DeletePresetAsync(RadioPreset slot)
     {
         if (slot.IsEmpty || Confirm?.Invoke(L.ConfirmDeletePreset(slot.Number.ToString(), slot.Name)) != true) return;
@@ -171,6 +168,10 @@ public sealed class RadioViewModel : ObservableObject, IDisposable
         await LoadListAsync();
     }
 
+    /// <summary>
+    /// Stores the playing station into a preset slot; an occupied slot is overwritten only after
+    /// confirmation. The radio needs a moment before the list shows the new name.
+    /// </summary>
     private async Task StorePresetAsync(RadioPreset slot)
     {
         var station = _status.Name;

@@ -4,6 +4,8 @@ Windows app (WPF, .NET 8) for remote control of internet radios and speakers wit
 
 ![WinDok](docs/screenshot.png)
 
+Documentation: [functional specification](docs/SPECIFICATION.md) (what the app does) and [technical documentation](docs/TECHNICAL.md) (architecture, FSAPI protocol, discovery, testing).
+
 ## Features
 
 - **Discovery**: SSDP/UPnP search on all local networks (`urn:schemas-frontier-silicon-com:undok:fsapi:1`, `…fs_reference:fsapi:1` and DLNA `MediaRenderer`). Each answer is confirmed with `GET /devices`, which gives the radio's name and FSAPI URL. The search runs on its own at the first start and from *Search network*.

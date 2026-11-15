@@ -294,7 +294,6 @@ public static class RadioDiscovery
         return null;
     }
 
-    /// <summary>Downloads the radio's picture (see <see cref="GetIconUrlAsync"/>); null when there is none.</summary>
     /// <summary>
     /// Firmware version and radio ID read with the PIN alone, without creating a session, so a radio
     /// that is controlled from elsewhere (UNDOK, another WinDok) is not disturbed. Nulls when unavailable.
@@ -318,6 +317,7 @@ public static class RadioDiscovery
         return (await Read(Nodes.Version), await Read(Nodes.RadioId));
     }
 
+    /// <summary>Downloads the radio's picture (see <see cref="GetIconUrlAsync"/>); null when there is none.</summary>
     public static async Task<byte[]?> DownloadIconAsync(string host, CancellationToken ct = default)
     {
         var url = await GetIconUrlAsync(host, ct).ConfigureAwait(false);

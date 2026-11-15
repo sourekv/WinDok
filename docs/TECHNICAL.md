@@ -1,0 +1,335 @@
+# WinDok – Technical Documentation
+
+Version 0.3.3. This document explains how WinDok is built and how it talks to the radios. What the app does for the user is in [SPECIFICATION.md](SPECIFICATION.md).
+
+## 1. Overview
+
+```
+┌──────────────────────── WinDok.exe (WPF, .NET 8) ───────────────────────┐
+│ Views          MainWindow, RadioDialog (XAML + small code-behind)       │
+│ ViewModels     MainViewModel (list, discovery)                          │
+│                RadioViewModel (one radio: connect, poll, commands)      │
+│ Services       AppSettings, RadioIcons, ThemeManager                    │
+│ Localization   L, {loc:T Key}, Languages/*.json                         │
+└───────────────┬─────────────────────────────────────────────────────────┘
+                │ project reference
+┌───────────────▼──────────── WinDok.Fsapi (class library, no UI) ────────┐
+│ FsapiClient     HTTP transport, session, GET/SET/LIST/GET_MULTIPLE      │
+│ Radio           typed operations, node names (Nodes)                    │
+│ RadioDiscovery  SSDP search, /devices, address check, icon, identity    │
+└───────────────┬─────────────────────────────────────────────────────────┘
+                │ HTTP :80 (FSAPI, /devices), HTTP :8080 (dd.xml, art),
+                │ UDP multicast 239.255.255.250:1900 (SSDP)
+                ▼
+          Frontier Silicon radio
+```
+
+There are no NuGet packages in the app or the library. The tests use xUnit.
+
+### 1.1 Solution layout
+
+| Project | Kind | Purpose |
+|---|---|---|
+| `src/WinDok.Fsapi` | class library (`net8.0`) | FSAPI protocol, discovery. Usable without WPF (FsapiCli uses it). |
+| `src/WinDok` | WPF exe (`net8.0-windows`, win-x64) | The app |
+| `tests/WinDok.Tests` | xUnit | Protocol tests against FakeRadio, dictionary tests |
+| `tools/FakeRadio` | console + library | Simulated radio (HTTP + SSDP) |
+| `tools/FsapiCli` | console | Discovery and raw FSAPI requests for diagnostics |
+| `tools/make-icon.ps1` | PowerShell 7 | Generates `src/WinDok/app.ico` |
+
+## 2. FSAPI protocol
+
+FSAPI is a plain HTTP GET API served by the radio, usually at `http://<ip>/fsapi/`. All answers are XML.
+
+### 2.1 Requests
+
+| Operation | URL | Answer |
+|---|---|---|
+| Open a session | `CREATE_SESSION?pin=1234` | `<fsapiResponse><status>FS_OK</status><sessionId>…</sessionId>` |
+| Read a node | `GET/<node>?pin=…&sid=…` | `<status>` + `<value><u8>1</u8></value>` (types `u8`, `u16`, `u32`, `s8`, `s16`, `s32`, `c8_array`, `e8`) |
+| Write a node | `SET/<node>?pin=…&sid=…&value=…` | `<status>` |
+| Read a list | `LIST_GET_NEXT/<node>/<start>?pin=…&sid=…&maxItems=N` | `<item key="0"><field name="label"><c8_array>…` …, `<listend/>` at the end; `start` = key of the last item read, `-1` for the first page |
+| Read several nodes | `GET_MULTIPLE?pin=…&sid=…&node=a&node=b…` | `<fsapiGetMultipleResponse>` with one `<fsapiResponse>` (`node`, `status`, `value`) per node |
+
+### 2.2 Status values
+
+| Status | Meaning in WinDok |
+|---|---|
+| `FS_OK` | success |
+| `FS_FAIL` | the radio refused the value or the command |
+| `FS_PACKET_BAD` | malformed request |
+| `FS_NODE_DOES_NOT_EXIST` | the firmware does not have this node (used for feature detection) |
+| `FS_NODE_BLOCKED` | the node is not available now (typically navigation switched off) |
+| `FS_TIMEOUT` | the radio did not finish in time |
+| `FS_LIST_END` | no more list items |
+
+HTTP status codes: **403** = wrong PIN; **404** on a request with `sid` = the session is no longer valid.
+
+### 2.3 Nodes used
+
+| Area | Node | Use |
+|---|---|---|
+| Info | `netRemote.sys.info.friendlyName`, `.version`, `.radioId` | name, firmware, ID |
+| System | `netRemote.sys.power` | 0 standby, 1 on |
+| | `netRemote.sys.mode`, `netRemote.sys.caps.validModes` | current source; list of sources (`id`, `label`, `selectable`) |
+| Audio | `netRemote.sys.audio.volume`, `netRemote.sys.caps.volumeSteps` | volume 0…steps−1 |
+| | `netRemote.sys.audio.mute` | 0 / 1 |
+| | `netRemote.sys.audio.eqPreset`, `netRemote.sys.caps.eqPresets` | EQ preset; list (`label`) |
+| Playback | `netRemote.play.status` | 0 idle, 1 buffering, 2 playing, 3 paused, 4 rebuffering, 5 error, 6 stopped |
+| | `netRemote.play.control` | 0 stop, 1 play, 2 pause, 3 next, 4 previous |
+| | `netRemote.play.info.name`, `.text`, `.artist`, `.album`, `.graphicUri`, `.duration` | now playing (duration in ms) |
+| | `netRemote.play.position` | position in ms |
+| Navigation | `netRemote.nav.state` | must be set to 1 before any other `nav.*` request; the radio resets it on every source change |
+| | `netRemote.nav.status` | 0 waiting, 1 ready, 2 fail, 3 fatal, 4 ready at root |
+| | `netRemote.nav.list`, `netRemote.nav.depth` | items of the current folder (`name`, `type`); depth |
+| | `netRemote.nav.action.navigate` | open folder by key; `0xFFFFFFFF` = up |
+| | `netRemote.nav.action.selectItem` | play an item |
+| Presets | `netRemote.nav.presets` | list of the current source (`name`), key = slot (0-based) |
+| | `netRemote.nav.action.selectPreset` | play slot |
+| | `netRemote.play.addPreset` | store the playing station into slot (overwrites) |
+| | `netRemote.nav.preset.delete` | empty slot (newer firmware only) |
+
+`nav.list` item types: 0 directory, 1 playable item, 2 search directory, 3 unknown, 4 form item, 5 message, 6 Amazon login, 7 fetch error. Types 0 and 2 are folders in WinDok.
+
+### 2.4 Sessions
+
+The radio holds **one** session. `CREATE_SESSION` invalidates the previous one, so another controller's requests then fail with HTTP 404. `FsapiClient` handles it like this:
+
+1. It creates a session lazily, before the first request. If the radio does not support sessions, it carries on with the PIN alone. A wrong PIN (403) is not swallowed.
+2. HTTP 404 with a session: it opens a new session and repeats the request **once**.
+3. A dropped connection (`HttpRequestException` with an inner `IOException`, a stale keep-alive) on a non-`SET` request is repeated **once**. `SET` is never repeated, so a command is never sent twice.
+
+Requests that need no state (`GET` of info nodes) also work with `?pin=` and no `sid`, and do not take the session over. `RadioDiscovery.ReadIdentityAsync` uses this to read the firmware and ID of radios that are not selected.
+
+### 2.5 Firmware differences handled
+
+| Difference | Handling |
+|---|---|
+| No `GET_MULTIPLE` (404, 400, `FS_PACKET_BAD` or a wrong root element) | `FsapiClient` remembers it and sends one `GET` per node from then on; missing nodes are left out of the result |
+| No `nav.status` | `WaitNavReadyAsync` returns at once on `FS_NODE_DOES_NOT_EXIST` |
+| Navigation switched off behind the app's back (source changed on the radio) | `WithNavAsync` catches `FS_NODE_BLOCKED`, sets `nav.state = 1` again and repeats once |
+| No `nav.preset.delete` | detected at connect time (see below); the delete button is hidden |
+| No `volumeSteps` | 21 steps assumed |
+| Pause refused on live streams | `TogglePlayAsync` sends stop instead |
+
+**Feature detection by GET.** Action nodes such as `nav.preset.delete` or `play.addPreset` answer a `GET` with some value when they exist. Only `FS_NODE_DOES_NOT_EXIST` means "not supported"; any other FSAPI status counts as supported (`Radio.SupportsPresetDeleteAsync`).
+
+## 3. Discovery (`RadioDiscovery`)
+
+### 3.1 SSDP search
+
+1. One UDP socket per active IPv4 adapter that supports multicast (loopback excluded); multicast TTL 2, multicast interface set to the adapter.
+2. `M-SEARCH` to `239.255.255.250:1900`, `MX: 2`, for three search targets:
+   - `urn:schemas-frontier-silicon-com:undok:fsapi:1`
+   - `urn:schemas-frontier-silicon-com:fs_reference:fsapi:1`
+   - `urn:schemas-upnp-org:device:MediaRenderer:1` (many radios only answer this one)
+3. Sent 3 times, 800 ms apart, because UDP gets lost and radios in standby answer slowly. Answers are received until the duration (6 s in the app) runs out.
+4. Each new `LOCATION` host is confirmed in the background (below); a radio is reported through the `found` callback as soon as it is confirmed. Duplicates are removed by FSAPI host:port.
+
+### 3.2 Confirming an answer
+
+1. `GET http://<host>/devices` (and `http://<host>:<location port>/devices`) → `<netRemote><friendlyName>…</friendlyName><webfsapi>http://<host>:80/fsapi</webfsapi></netRemote>`. This gives the real FSAPI URL and name.
+2. If `/devices` does not answer but the SSDP answer had a Frontier Silicon search target: the name is read from the UPnP description (`LOCATION`, `friendlyName`), and the FSAPI URL is derived from the host.
+3. A plain DLNA renderer without `/devices` is ignored, so TVs and other renderers do not show up.
+
+### 3.3 Checking a typed address (`ProbeHostAsync`)
+
+`/devices` first, then `GET <fsapi>/GET/netRemote.sys.info.friendlyName?pin=…`. An `fsapiResponse` root confirms FSAPI. So does **HTTP 403**: the device speaks FSAPI and only the PIN is wrong.
+
+### 3.4 Picture and identity
+
+- `GetIconUrlAsync(host)` reads `http://<host>:8080/dd.xml` (and the custom port if one was given), takes the `iconList` entry with the largest `width`, PNG preferred, and resolves its URL against the description. Hama radios publish `/icon.png` (48 px) and `/icon2.png` (120 px).
+- `RadioIcons` (app) decodes the picture at 160 px width and caches the raw bytes in `%APPDATA%\WinDok\icons\<host>.img`. The host is sanitized to letters, digits, `.` and `-`. The cache is shown at once on start and replaced when a download succeeds.
+- `ReadIdentityAsync(fsapiUrl, pin)` reads `version` and `radioId` without a session (section 2.4).
+
+## 4. Application layer
+
+### 4.1 Start-up (`App`)
+
+1. Global `DispatcherUnhandledException` handler: shows the message and keeps the app running.
+2. `AppSettings.Load()`.
+3. Language: `WINDOK_LANG` if set and supported, else the saved one, else the Windows UI language, else English.
+4. `ThemeManager.Start(saved theme)`.
+5. `MainWindow`: if the radio list is empty, discovery starts on `Loaded`.
+
+### 4.2 MainViewModel
+
+- `Radios`: one `RadioViewModel` per `RadioConfig`, in the order of the settings file.
+- `Selected`: the selected radio. It calls `Deactivate()` on the old one and `Activate()` on the new one, and saves `SelectedHost`.
+- `ScanAsync`: runs `RadioDiscovery.DiscoverAsync` (6 s). `AddOrUpdate` is marshalled to the UI thread: a known host or FSAPI URL only updates the stored URL; a new radio is added, saved and selected if nothing is.
+- Add / Edit: through `ShowRadioDialog(config, details)`, set by the window. `Replace` swaps the `RadioConfig` in the settings and creates a fresh `RadioViewModel` (new connection, new PIN); the old one is disposed.
+- Remove: after confirmation; it disposes the view model and deletes the cached icon.
+
+### 4.3 RadioViewModel lifecycle
+
+```
+ctor ──► load cached icon ─► RefreshIconAsync()      (all radios, once)
+     └─► RefreshIdentityAsync()                      (all radios, once, no session)
+
+Activate() ─► DispatcherTimer 2 s ─► TickAsync
+                                      ├─ not connected ─► ConnectAsync
+                                      └─ connected     ─► PollAsync
+Deactivate() ─► timer stopped (the connection object is kept)
+Dispose()    ─► timer stopped, list loads cancelled, FsapiClient disposed
+```
+
+**ConnectAsync** creates `Radio` / `FsapiClient` with the configured FSAPI URL and PIN, then:
+
+1. `GetInfoAsync` (name, version, ID, volume steps) → `VolumeMax = steps − 1`. The radio's name and identity are saved to the config when they changed.
+2. `GetModesAsync` → source buttons (selectable ones only).
+3. `GetEqPresetsAsync` → EQ menu (errors mean "no EQ").
+4. `SupportsPresetDeleteAsync`.
+5. The first `PollAsync`.
+
+Any failure leaves the radio not connected; the next tick tries again.
+
+**PollAsync** reads the 13 status nodes in one `GET_MULTIPLE` (`Radio.GetStatusAsync`; a missing `power` counts as a failure) and applies them:
+
+- source and EQ highlight, now-playing texts, state, progress;
+- volume, except within 3 s of the user's own change (`_volumeHoldUntil`), so the slider does not jump back;
+- cover art: downloaded when `graphicUri` changes, decoded at 320 px width; a stale download is dropped if the URI changed meanwhile;
+- when the source or power changes and the radio is on: the browse path is reset and the list reloaded.
+
+Overlapping polls are skipped (`_polling`).
+
+**Commands** go through `RunAsync`: run the action, clear or show the error, then poll at once (except volume and presets). The error line is cleared on a successful poll only when no command is running.
+
+**Online / offline.** `Fail` shows the error text. Only transport errors (anything that is not an `FsapiException` without an HTTP status) set `IsOnline = false`. An FSAPI refusal keeps the radio online.
+
+**Lists.** `LoadListAsync` loads the open tab. A version counter (`_listVersion`) drops results of an older load when the user switched tab or source meanwhile. An FSAPI error on the list means "this source has none", not a failure. Folder navigation calls `Radio.OpenFolderAsync` / `GoUpAsync` / `GoToRootAsync`, keeps the path of names locally, and reloads the list.
+
+**Presets.**
+
+- *Store*: confirmation when the slot is occupied (`RadioViewModel.Confirm`, a static set by the window), then `SET play.addPreset = key`, an 800 ms wait (the radio updates its list late), then a reload.
+- *Delete*: confirmation, then `SET nav.preset.delete = key` within the navigation context, then a reload.
+
+### 4.4 Navigation context (`Radio`)
+
+`EnsureNavAsync` reads `sys.mode` and sets `nav.state = 1` only when the mode differs from the one navigation was last enabled in (`_navMode`; `SetModeAsync` clears it). After enabling it waits for `nav.status` 1 or 4, polling every 300 ms up to 15 s. Status 2 or 3 fails with *could not open the folder*. Every preset and browse operation runs inside `WithNavAsync`, which retries once on `FS_NODE_BLOCKED`.
+
+### 4.5 Requests and threading
+
+- `FsapiClient` serializes all requests to one radio with a `SemaphoreSlim`. Radios handle parallel requests badly, and the session logic must not interleave.
+- HTTP: `SocketsHttpHandler` with `PooledConnectionIdleTimeout = 4 s` (radios drop idle keep-alive connections early), 8 s timeout. Discovery and identity use a separate client with a 4 s timeout; cover art uses one with an 8 s timeout.
+- The library uses `ConfigureAwait(false)`; view models run on the UI thread (`DispatcherTimer`, `async` command handlers). Discovery callbacks are marshalled with `Dispatcher.Invoke`.
+
+## 5. Settings
+
+`%APPDATA%\WinDok\settings.json` (or `WINDOK_SETTINGS`), System.Text.Json, indented:
+
+```json
+{
+  "Language": null,
+  "Theme": null,
+  "Radios": [
+    {
+      "Host": "192.168.1.20",
+      "FsapiUrl": "http://192.168.1.20/fsapi",
+      "Name": null,
+      "RadioName": "MyRadio",
+      "Firmware": "ir-mmi-FS2026-0500-0416_V2.11.12c.EX65964-1B2",
+      "RadioId": "002261A1B2C3",
+      "Pin": "1234"
+    }
+  ],
+  "SelectedHost": "192.168.1.20"
+}
+```
+
+| Field | Meaning |
+|---|---|
+| `Language`, `Theme` | `null` = follow Windows; `"cs"`/`"en"`, `"light"`/`"dark"` |
+| `Host` | what the user typed or discovery found; the key of the radio |
+| `FsapiUrl` | from `/devices`; `null` = derived from `Host` (`ResolveFsapiUrl`) |
+| `Name` | the user's name; `null` = `RadioName` |
+| `RadioName`, `Firmware`, `RadioId` | last values reported by the radio, shown while it is offline |
+| `Pin` | plain text |
+| `SelectedHost` | radio selected at exit |
+
+Saving writes `settings.json.tmp` and then moves it over the file, so a crash cannot leave half a file. Unknown or broken content loads as defaults.
+
+## 6. UI implementation
+
+- **MVVM without a framework.** `ObservableObject` (`Set`, `OnPropertyChanged`) and `RelayCommand` are in `ViewModels/Mvvm.cs`. Converters: `BoolToVis` (WPF built-in), `InvBoolToVis` and `NullToVis` (`Views/Converters.cs`; `NullToVis` also hides empty strings).
+- **Styles** in `App.xaml`: `Section` cards, `AccentButton`, `FlatButton`, `IconButton`, `RoundButton` (`Tag=True` = accent; needs the `True` `sys:Boolean` resource because `Tag="True"` would be a string), `ListRow`, `SectionTitle`, `Hint`. The icon font is Segoe Fluent Icons with Segoe MDL2 Assets as the fallback.
+- **Colours** are `DynamicResource` brushes (`BgBrush`, `SurfaceBrush`, `TextBrush`, `MutedBrush`, `AccentBrush`, `DangerBrush`, `PowerOffBrush`, …). `ThemeManager.Apply(dark)` replaces them in the application resources.
+- **Theme:** `ThemeManager` reads `HKCU\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize\AppsUseLightTheme` and listens to `SystemEvents.UserPreferenceChanged` while following Windows. `WINDOK_THEME` overrides it for tests. The title bar follows the theme through DWM immersive dark mode.
+- **Menus** (settings, EQ) are built in code-behind as `ContextMenu`s, so they always reflect the current language and state.
+- **Dialogs:** `RadioDialog` is modal and owned by the main window. Yes/no questions use `MessageBox`.
+- **Accessibility:** icon buttons have `AutomationProperties.Name` equal to their tooltip, so UI Automation and screen readers see a name.
+
+## 7. Localization
+
+- Dictionaries: `Languages/cs.json`, `Languages/en.json` (flat key → text, `{placeholder}` for values), and `languages.json` (list and fallback `en`). All are embedded resources.
+- `L` (`Localization/L.cs`) gives typed access: properties for plain texts, methods for texts with values (`ConfirmOverwritePreset(number, name, station)`, `ScanFound(found, fresh)`…), `PlayState(state)`, `DescribeError(ex)`. A missing key shows as `[Key]`; the tests make sure that never ships.
+- XAML uses `{loc:T Key}`, a binding that updates when `L.Current` changes (`L.LanguageChanged`), so switching the language needs no restart. View models re-raise their texts on that event.
+- Composed keys (`Play.<PlayState>`) are covered by a test that every enum value has a text.
+
+**Adding a language:** add `xx.json` with all keys of `en.json` and an entry in `languages.json`, and mark it as `EmbeddedResource` (the csproj includes `Languages\*.json`). `LanguageTests` fail if keys are missing or extra, or if placeholders differ.
+
+## 8. Testing
+
+### 8.1 Automated (`dotnet test`)
+
+| Area | What is checked |
+|---|---|
+| Client | session creation, wrong PIN (403), session takeover → new session, retry, `GET_MULTIPLE` and the fallback without it, paged lists, URL building |
+| Radio | info, status, power, modes, volume, mute, EQ, play/pause/stop/next, pause → stop fallback, presets (list, select, store, delete supported / unsupported), browsing (open, up, root, play), navigation after a source change on the radio |
+| Discovery | address check (`/devices`, FSAPI answer, other HTTP servers rejected); identity read without a session. The SSDP part is verified manually against the simulator and real radios. |
+| Languages | same keys and placeholders in all dictionaries, every typed `L` member and every key used in XAML and code exists, composed keys exist, language resolution order |
+
+Each test starts its own `FakeRadioServer` on a unique free port (avoids reuse issues after an `HttpListener` closes).
+
+### 8.2 FakeRadio
+
+`tools/FakeRadio` implements FSAPI on `HttpListener` (`http://localhost:<port>/`):
+
+- sessions and PIN, `GET` / `SET` / `LIST_GET_NEXT` / `GET_MULTIPLE`;
+- sources with separate presets, `addPreset`, optional `nav.preset.delete`;
+- a folder tree with `nav.status` delays;
+- cover art (`/art/N.bmp`), `/devices`, `dd.xml` with `iconList`;
+- an SSDP responder.
+
+Test hooks: `StealSession()` (simulates another controller), `ChangeModeLocally()` (source change on the radio), `Log` (requests received).
+
+Command-line options: `--pin`, `--name`, `--no-multiple`, `--no-preset-delete`, `--no-ssdp`.
+
+### 8.3 FsapiCli
+
+`scan`, `ssdp`, `info`, `icon`, `status`, `modes`, `presets`, `nav`, `eq`, `get`, `list`, `set` against any host, with `--pin`. Use it to see what a specific radio really sends before changing the app.
+
+### 8.4 Real hardware verified
+
+Two Hama radios on FS2026 firmware, V2.11.12c (DIR3600MBT) and V2.14.20c: discovery over Wi-Fi, power, sources, volume, presets (play, store), icons, and the identity read without a session. Neither has `nav.preset.delete`.
+
+## 9. Build and release
+
+```
+dotnet build
+dotnet test
+dotnet publish src/WinDok/WinDok.csproj -c Release -o publish
+```
+
+The release is self-contained, single-file and compressed (`win-x64`) → `publish/WinDok.exe`. The version is `<Version>` in `src/WinDok/WinDok.csproj`; raise it with every user-visible change.
+
+Environment variables for testing (never saved): `WINDOK_SETTINGS`, `WINDOK_LANG`, `WINDOK_THEME`.
+
+## 10. Extending
+
+| Feature | Starting point |
+|---|---|
+| Reorder presets | `netRemote.nav.preset.swap.index1` / `.index2` / `.swap` (names known, not verified on hardware) |
+| Push updates | `GET_NOTIFIES?sid=…` long poll instead of the 2 s timer; it needs a session, so it competes with phone apps |
+| Sleep timer, alarms, clock | `netRemote.sys.sleep`, `netRemote.sys.alarm.*`, `netRemote.sys.clock.*` |
+| Multiroom | `netRemote.multiroom.*` (group membership, client volumes) |
+| Search in browse | `netRemote.nav.searchTerm` on items of type 2 (search directory) |
+| DAB / FM details | `netRemote.play.serviceIds.*`, `netRemote.play.frequency`, `netRemote.nav.action.dabScan` |
+
+For a new node: add the name to `Nodes`, a typed method to `Radio` with feature detection where firmware varies, simulate it in `FakeRadioServer`, add a test, then the UI.
+
+## 11. Security notes
+
+- FSAPI is unencrypted HTTP and the PIN goes in the URL. It only protects against casual control within the LAN.
+- PINs are stored in plain text in the user profile.
+- The app only connects to addresses found by SSDP (and confirmed by `/devices`) or typed by the user, plus the cover-art URL the radio reports.
+- No telemetry, no external servers. Cover art URLs may point to the internet (station logos); they are fetched as images only.
