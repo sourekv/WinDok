@@ -49,6 +49,19 @@ Neither has `nav.preset.delete`, but both have `play.addPreset`.
 
 Option 1 alone matches the phone app; option 2 would go beyond it.
 
+**Demo of option 2 (15 Nov 2026), done outside the app:**
+
+- Query for `CRo-RADIOZURNAL`, normalised to `radiozurnal`: `https://de1.api.radio-browser.info/json/stations/search?name=radiozurnal&countrycode=CZ&hidebroken=true&order=clickcount&reverse=true`.
+- 5 results:
+  - *CRo Radiozurnal* (most clicks) with a logo URL on the broadcaster's own site (`radiozurnal.rozhlas.cz/…/favicon_radiozurnal.ico`);
+  - *ČRo Radiožurnál* with no logo;
+  - three sports ad-hoc streams.
+- The logo is a 48 × 48 px favicon (PNG data despite the `.ico` name). In the 132 px cover box it would be blurry or would have to be shown small and centred.
+- Choosing by click count worked here. For less known stations the best match may be missing or wrong, and many entries have no logo at all.
+- It would be stored like the radio icons: `%APPDATA%\WinDok\logos\<normalised station name>.img`, downloaded from the station's site, not from radio-browser.
+
+**Decision:** option 2 will most likely **not** be done. The images are small and the matching is unreliable, and it adds an online dependency for little gain. If anything, option 1 (placeholder by source).
+
 ### Alarms
 
 **FSAPI:** `netRemote.sys.alarm.config` (a list), `.configChanged`, `.current`, `.duration`, `.snooze`, `.snoozing`, `.status`. None of these exist on the two radios above (the clock and the sleep timer do, and are implemented since 0.4.0), so alarms could only be implemented against the simulator until a radio with them is available.
