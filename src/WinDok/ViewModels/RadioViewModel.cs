@@ -239,7 +239,10 @@ public sealed class RadioViewModel : ObservableObject, IDisposable
     public string NowName => _status.Name.Length > 0 ? _status.Name : CurrentModeLabel;
     public string NowText => _status.Text;
     public string NowDetail => string.Join(" – ", new[] { _status.Artist, _status.Album }.Where(s => s.Length > 0));
-    public string StateText => L.PlayState(Enum.IsDefined(_status.State) ? _status.State : PlayState.Idle);
+    /// <summary>The playback state in words; the radio's own error text (play.errorStr) wins when it sends one.</summary>
+    public string StateText => _status.ErrorText.Length > 0
+        ? _status.ErrorText
+        : L.PlayState(Enum.IsDefined(_status.State) ? _status.State : PlayState.Idle);
     public bool IsPlaying => _status.State is PlayState.Playing or PlayState.Buffering or PlayState.Rebuffering;
     /// <summary>Pause while something plays that can pause, otherwise play.</summary>
     public string PlayGlyph => IsPlaying && Can(PlayCaps.Pause) ? "" : "";

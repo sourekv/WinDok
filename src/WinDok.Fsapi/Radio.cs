@@ -18,6 +18,7 @@ public static class Nodes
     public const string PlayStatus = "netRemote.play.status";
     public const string PlayControl = "netRemote.play.control";
     public const string PlayCaps = "netRemote.play.caps";
+    public const string PlayErrorText = "netRemote.play.errorStr";
     public const string PlayPosition = "netRemote.play.position";
     public const string InfoName = "netRemote.play.info.name";
     public const string InfoText = "netRemote.play.info.text";
@@ -154,6 +155,9 @@ public sealed record RadioStatus
     /// <summary>netRemote.play.caps, or null when the firmware does not report it (then assume everything).</summary>
     public PlayCaps? Caps { get; init; }
 
+    /// <summary>netRemote.play.errorStr: the radio's own description of a playback problem, usually empty.</summary>
+    public string ErrorText { get; init; } = "";
+
     public bool Can(PlayCaps operation) => Caps is not { } caps || (caps & operation) == operation;
 }
 
@@ -191,7 +195,7 @@ public sealed class Radio : IDisposable
     {
         Nodes.Power, Nodes.Mode, Nodes.Volume, Nodes.Mute, Nodes.PlayStatus,
         Nodes.InfoName, Nodes.InfoText, Nodes.InfoArtist, Nodes.InfoAlbum, Nodes.InfoGraphic,
-        Nodes.InfoDuration, Nodes.PlayPosition, Nodes.EqPreset, Nodes.Sleep, Nodes.PlayCaps,
+        Nodes.InfoDuration, Nodes.PlayPosition, Nodes.EqPreset, Nodes.Sleep, Nodes.PlayCaps, Nodes.PlayErrorText,
     };
 
     private static readonly string[] ClockNodes =
@@ -245,6 +249,7 @@ public sealed class Radio : IDisposable
             EqPreset = v.TryGetValue(Nodes.EqPreset, out var eq) ? eq.Number : -1,
             SleepSeconds = v.TryGetValue(Nodes.Sleep, out var sleep) ? (int)Math.Max(0, sleep.Number) : -1,
             Caps = v.TryGetValue(Nodes.PlayCaps, out var caps) ? (PlayCaps)caps.Number : null,
+            ErrorText = Get(v, Nodes.PlayErrorText).Text.Trim(),
         };
     }
 

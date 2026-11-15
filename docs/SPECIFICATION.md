@@ -1,6 +1,6 @@
 # WinDok – Functional Specification
 
-Version 0.4.9 · Windows 10/11 desktop application for remote control of internet radios with a Frontier Silicon chip.
+Version 0.4.10 · Windows 10/11 desktop application for remote control of internet radios with a Frontier Silicon chip.
 
 This document describes **what** the app does from the user's point of view. How it is built is in [TECHNICAL.md](TECHNICAL.md). UI texts are quoted from the English dictionary (`en.json`); the Czech texts are equivalent.
 
@@ -107,7 +107,7 @@ See section 6. The address can be:
 - **Title**: the station or track name. When the radio sends no name, the name of the current source is shown.
 - **Text**: the station's info text (current song, programme).
 - **Artist – Album**, when the radio sends them.
-- **State**: *Idle*, *Buffering…*, *Playing*, *Paused*, *Playback error*, *Stopped*.
+- **State**: *Idle*, *Buffering…*, *Playing*, *Paused*, *Playback error*, *Stopped*. When the radio sends its own description of a playback problem, that text is shown instead. The radio often sends none, e.g. for a DAB station that is not on air it only reports *Stopped*.
 - **Progress** bar with `m:ss / m:ss` for tracks with a known length (media player, podcasts). Live streams have none.
 - **Buttons**: *Previous*, *Play / pause*, *Stop*, *Next*. The radio reports which of them the current source and station allow (`play.caps`). *Play / pause* and *Stop* are always shown: what the source cannot do now is greyed out, and the accent colour marks the button that makes sense. *Previous* / *Next* move through stations or tracks and are shown only where the source allows them.
 

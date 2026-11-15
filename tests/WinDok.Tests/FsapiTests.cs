@@ -457,4 +457,12 @@ public sealed class FsapiTests : IDisposable
         Assert.Equal(PlayState.Playing, await _radio.GetPlayStateAsync());
         Assert.Single(_server.Log, l => l.StartsWith("/fsapi/SET/netRemote.play.control") && l.Contains("value=0"));
     }
+
+    [Fact]
+    public async Task Status_ReadsTheRadiosErrorText()
+    {
+        Assert.Equal("", (await _radio.GetStatusAsync()).ErrorText);
+        _server.PlayErrorText = "Stream not available ";
+        Assert.Equal("Stream not available", (await _radio.GetStatusAsync()).ErrorText);
+    }
 }

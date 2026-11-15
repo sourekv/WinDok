@@ -1,6 +1,6 @@
 # WinDok – Technical Documentation
 
-Version 0.4.9. This document explains how WinDok is built and how it talks to the radios. What the app does for the user is in [SPECIFICATION.md](SPECIFICATION.md).
+Version 0.4.10. This document explains how WinDok is built and how it talks to the radios. What the app does for the user is in [SPECIFICATION.md](SPECIFICATION.md).
 
 ## 1. Overview
 
@@ -76,6 +76,7 @@ HTTP status codes: **403** = wrong PIN; **404** on a request with `sid` = the se
 | Playback | `netRemote.play.status` | 0 idle, 1 buffering, 2 playing, 3 paused, 4 rebuffering, 5 error, 6 stopped |
 | | `netRemote.play.control` | 0 stop, 1 play, 2 pause, 3 next, 4 previous |
 | | `netRemote.play.caps` | bit mask of what the current source and station allow (see 2.6); read with the status |
+| | `netRemote.play.errorStr` | the radio's own description of a playback problem, usually empty; shown instead of the state when present |
 | | `netRemote.play.info.name`, `.text`, `.artist`, `.album`, `.graphicUri`, `.duration` | now playing (duration in ms) |
 | | `netRemote.play.position` | position in ms |
 | Navigation | `netRemote.nav.state` | must be set to 1 before any other `nav.*` request; the radio resets it on every source change |
@@ -163,6 +164,12 @@ Both refusals were checked by sending the command: the radio answered `FS_FAIL` 
 - *Previous* and *Next* are shown only with their bits (`ShowPrevious`, `ShowNext`).
 - While a station buffers, the radio reports no transport bits at all. Then the last caps of the same source are kept, so the buttons do not blink away.
 - Not verified yet: the music player, Spotify and Bluetooth, the sources where pausing should work.
+
+### 2.7 Playback errors
+
+The radio can describe a playback problem in `play.errorStr`. WinDok reads it with the status and shows it in place of the state text; when it is empty, the state is shown as usual and WinDok adds no guess of its own.
+
+**Measured on the Hama DIR3600MBT, V2.11.12c (15 Nov 2026):** a DAB preset that does not play (CRo-VYSOCINA) reports `play.status` = 6 (stopped) and an empty `errorStr`. `play.signalStrength` does not tell such a station apart: 217 for that station, 201 to 210 for a station that plays (CRo-WAVE). So WinDok does not show the signal strength.
 
 ## 3. Discovery (`RadioDiscovery`)
 

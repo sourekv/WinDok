@@ -83,6 +83,9 @@ public sealed class FakeRadioServer : IDisposable
     /// </summary>
     public bool StopTogglesLiveStream { get; set; } = true;
 
+    /// <summary>netRemote.play.errorStr; empty unless a test sets it.</summary>
+    public string PlayErrorText { get; set; } = "";
+
     /// <summary>netRemote.play.caps; old firmware without it accepts every playback command.</summary>
     public bool PlayCapsSupported { get; set; } = true;
 
@@ -331,6 +334,7 @@ public sealed class FakeRadioServer : IDisposable
             case "netremote.play.caps" when PlayCapsSupported: return (ok, U32(_power ? PlayCaps(CurrentMode) : 0));
             case "netremote.play.info.name": return (ok, Str(_power ? _name : ""));
             case "netremote.play.info.text": return (ok, Str(_power ? _text : ""));
+            case "netremote.play.errorstr": return (ok, Str(_power ? PlayErrorText : ""));
             case "netremote.play.info.artist": return (ok, Str(_power ? _artist : ""));
             case "netremote.play.info.album": return (ok, Str(_power ? _album : ""));
             case "netremote.play.info.graphicuri": return (ok, Str(_power ? _graphic : ""));
