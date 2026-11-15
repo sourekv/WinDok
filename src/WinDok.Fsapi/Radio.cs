@@ -214,7 +214,7 @@ public sealed class Radio : IDisposable
 
     // ------------------------------------------------------------------ system
 
-    /// <summary>Delay before checking whether a refused power command was carried out anyway.</summary>
+    /// <summary>Delay before checking whether a refused power or playback command was carried out anyway.</summary>
     public TimeSpan PowerCheckDelay { get; set; } = TimeSpan.FromSeconds(1.5);
 
     /// <summary>
@@ -319,13 +319,58 @@ public sealed class Radio : IDisposable
 
     // ------------------------------------------------------------------ playback
 
-    public Task ControlAsync(PlayCommand command, CancellationToken ct = default) => Client.SetAsync(Nodes.PlayControl, (long)command, ct);
+    /// <summary>
+    /// Sends a playback command. Some firmware now and then answers FS_FAIL to play, pause or stop and
+    /// carries the command out anyway; then the playback state is read back after a moment, and only
+    /// a radio that is not in the expected state counts as a refusal. Next / previous cannot be checked.
+    /// </summary>
+    public async Task ControlAsync(PlayCommand command, CancellationToken ct = default)
+    {
+        try
+        {
+            await Client.SetAsync(Nodes.PlayControl, (long)command, ct).ConfigureAwait(false);
+        }
+        catch (FsapiException ex) when (ex.HttpStatus is null && command is PlayCommand.Play or PlayCommand.Pause or PlayCommand.Stop)
+        {
+            await Task.Delay(PowerCheckDelay, ct).ConfigureAwait(false);
+            PlayState state;
+            try
+            {
+                state = (PlayState)await Client.GetNumberAsync(Nodes.PlayStatus, ct).ConfigureAwait(false);
+            }
+            catch (FsapiException)
+            {
+                throw ex;
+            }
+            var done = command switch
+            {
+                PlayCommand.Play => state is PlayState.Playing or PlayState.Buffering or PlayState.Rebuffering,
+                PlayCommand.Pause => state is PlayState.Paused,
+                _ => state is PlayState.Stopped or PlayState.Idle,
+            };
+            if (!done) throw;
+        }
+    }
+
+    /// <summary>The playback state now (netRemote.play.status), read fresh.</summary>
+    public async Task<PlayState> GetPlayStateAsync(CancellationToken ct = default) =>
+        (PlayState)await Client.GetNumberAsync(Nodes.PlayStatus, ct).ConfigureAwait(false);
 
     /// <summary>
     /// Play/pause toggle. Live streams often cannot pause; when the radio refuses Pause it gets Stop.
     /// </summary>
     public async Task TogglePlayAsync(PlayState current, CancellationToken ct = default)
     {
+        // Decide by the state the radio has now, not by the last poll (up to 2 s old): a pause sent to
+        // a radio that has meanwhile stopped is refused.
+        try
+        {
+            current = await GetPlayStateAsync(ct).ConfigureAwait(false);
+        }
+        catch (FsapiException ex) when (ex.HttpStatus is null)
+        {
+            // keep the polled state
+        }
         if (current is PlayState.Playing or PlayState.Buffering or PlayState.Rebuffering)
         {
             try

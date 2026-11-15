@@ -371,4 +371,24 @@ public sealed class FsapiTests : IDisposable
         Assert.Equal(FsapiStatus.Fail, ex.Status);
         Assert.True(_server.Power);
     }
+
+    [Fact]
+    public async Task PlayControl_RefusedButCarriedOut_CountsAsDone()
+    {
+        _radio.PowerCheckDelay = TimeSpan.FromMilliseconds(10);
+        _server.ControlAnswersFail = true;
+        await _radio.ControlAsync(PlayCommand.Stop);
+        Assert.Equal(PlayState.Stopped, await _radio.GetPlayStateAsync());
+        await _radio.ControlAsync(PlayCommand.Play);
+        Assert.Equal(PlayState.Playing, await _radio.GetPlayStateAsync());
+    }
+
+    [Fact]
+    public async Task TogglePlay_UsesCurrentState_NotThePolledOne()
+    {
+        await _radio.ControlAsync(PlayCommand.Stop);
+        // The last poll still said "playing": the toggle must play, not pause.
+        await _radio.TogglePlayAsync(PlayState.Playing);
+        Assert.Equal(PlayState.Playing, await _radio.GetPlayStateAsync());
+    }
 }

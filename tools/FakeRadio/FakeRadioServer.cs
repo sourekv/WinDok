@@ -68,6 +68,9 @@ public sealed class FakeRadioServer : IDisposable
     /// <summary>Like some real firmware: a power SET answers FS_FAIL although the radio switches.</summary>
     public bool PowerAnswersFail { get; set; }
 
+    /// <summary>Like some real firmware now and then: play / pause / stop answer FS_FAIL although carried out.</summary>
+    public bool ControlAnswersFail { get; set; }
+
     /// <summary>A power SET answers FS_FAIL and the radio does not switch.</summary>
     public bool PowerRefused { get; set; }
 
@@ -361,7 +364,10 @@ public sealed class FakeRadioServer : IDisposable
                 _eq = (int)n;
                 return "FS_OK";
             case "netremote.play.control":
-                return Control((int)n);
+            {
+                var result = Control((int)n);
+                return ControlAnswersFail && result == "FS_OK" && n is 0 or 1 or 2 ? "FS_FAIL" : result;
+            }
             case "netremote.sys.sleep" when ClockSupported:
                 if (n < 0) return "FS_FAIL";
                 _sleepUntil = n == 0 ? null : DateTime.UtcNow.AddSeconds(n);
