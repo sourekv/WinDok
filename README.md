@@ -4,7 +4,7 @@ Windows app (WPF, .NET 8) for remote control of internet radios and speakers wit
 
 ![WinDok](docs/screenshot.png)
 
-Documentation: [functional specification](docs/SPECIFICATION.md) (what the app does) and [technical documentation](docs/TECHNICAL.md) (architecture, FSAPI protocol, discovery, testing).
+Documentation: [functional specification](docs/SPECIFICATION.md) (what the app does), [technical documentation](docs/TECHNICAL.md) (architecture, FSAPI protocol, discovery, testing) and the [roadmap](docs/ROADMAP.md) (planned features and what the tested firmware supports).
 
 ## Features
 
