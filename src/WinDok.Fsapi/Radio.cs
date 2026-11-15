@@ -33,6 +33,7 @@ public static class Nodes
     public const string NavSelectItem = "netRemote.nav.action.selectItem";
     public const string Presets = "netRemote.nav.presets";
     public const string SelectPreset = "netRemote.nav.action.selectPreset";
+    public const string AddPreset = "netRemote.play.addPreset";
 }
 
 /// <summary>netRemote.play.status</summary>
@@ -258,6 +259,13 @@ public sealed class Radio : IDisposable
 
     public Task SelectPresetAsync(long key, CancellationToken ct = default) =>
         WithNavAsync(async () => { await Client.SetAsync(Nodes.SelectPreset, key, ct).ConfigureAwait(false); return 0; }, ct);
+
+    /// <summary>
+    /// Stores the station playing now into preset slot <paramref name="key"/> (0-based, the key from
+    /// <see cref="GetPresetsAsync"/>), overwriting it (netRemote.play.addPreset). There is no FSAPI
+    /// node for deleting a preset on the firmware this was tested with.
+    /// </summary>
+    public Task StorePresetAsync(long key, CancellationToken ct = default) => Client.SetAsync(Nodes.AddPreset, key, ct);
 
     /// <summary>Items of the current folder of the browser (netRemote.nav.list).</summary>
     public async Task<IReadOnlyList<NavItem>> GetNavListAsync(int limit = 500, CancellationToken ct = default)

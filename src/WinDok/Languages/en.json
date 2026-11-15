@@ -45,6 +45,8 @@
   "NoPresets": "This source has no presets.",
   "NoNavItems": "Nothing to browse here.",
   "EmptyPreset": "(empty)",
+  "StorePresetTip": "Store the station playing now here",
+  "ConfirmOverwritePreset": "Replace preset {number} “{name}” with “{station}”?",
   "NavTop": "Top",
   "Loading": "Loading…",
 

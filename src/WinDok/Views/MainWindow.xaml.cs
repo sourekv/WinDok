@@ -21,6 +21,7 @@ public partial class MainWindow : Window
             Confirm = text => MessageBox.Show(this, text, L.ErrorCaption, MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes,
         };
         DataContext = _vm;
+        RadioViewModel.Confirm = _vm.Confirm;
         // First start: look for radios right away.
         Loaded += async (_, _) => { if (!_vm.HasRadios) await _vm.ScanAsync(); };
     }

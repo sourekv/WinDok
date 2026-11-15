@@ -45,6 +45,8 @@
   "NoPresets": "Tento zdroj nemá žádné předvolby.",
   "NoNavItems": "Tady není nic k procházení.",
   "EmptyPreset": "(prázdná)",
+  "StorePresetTip": "Uložit sem právě hrající stanici",
+  "ConfirmOverwritePreset": "Přepsat předvolbu {number} „{name}“ stanicí „{station}“?",
   "NavTop": "Začátek",
   "Loading": "Načítám…",
 

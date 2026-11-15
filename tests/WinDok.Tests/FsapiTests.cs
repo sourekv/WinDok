@@ -147,6 +147,20 @@ public sealed class FsapiTests : IDisposable
     }
 
     [Fact]
+    public async Task StorePreset_PutsPlayingStationIntoSlot()
+    {
+        await _radio.ControlAsync(PlayCommand.Next); // now "Classic Hits 80s"
+        var before = await _radio.GetPresetsAsync();
+        Assert.True(before[8].IsEmpty);
+
+        await _radio.StorePresetAsync(before[8].Key);
+        var after = await _radio.GetPresetsAsync();
+        Assert.Equal("Classic Hits 80s", after[8].Name);
+        Assert.Equal(before[0].Name, after[0].Name);
+        Assert.Contains(_server.Log, l => l.StartsWith("/fsapi/SET/netRemote.play.addPreset") && l.Contains("value=8"));
+    }
+
+    [Fact]
     public async Task Navigation_OpensFoldersGoesUpAndPlays()
     {
         var root = await _radio.GetNavListAsync();

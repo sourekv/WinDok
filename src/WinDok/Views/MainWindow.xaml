@@ -325,16 +325,22 @@
                             <ItemsControl ItemsSource="{Binding Presets}" Visibility="{Binding ShowPresets, Converter={StaticResource BoolToVis}}">
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate>
-                                        <Button Style="{StaticResource ListRow}" Command="{Binding SelectCommand}">
-                                            <Grid>
-                                                <Grid.ColumnDefinitions>
-                                                    <ColumnDefinition Width="34"/>
-                                                    <ColumnDefinition Width="*"/>
-                                                </Grid.ColumnDefinitions>
-                                                <TextBlock Text="{Binding Number}" FontWeight="SemiBold" Foreground="{DynamicResource AccentBrush}"/>
-                                                <TextBlock x:Name="PresetName" Grid.Column="1" Text="{Binding Name}" TextTrimming="CharacterEllipsis"/>
-                                            </Grid>
-                                        </Button>
+                                        <Grid>
+                                            <Button Style="{StaticResource ListRow}" Command="{Binding SelectCommand}" Padding="10,8,44,8">
+                                                <Grid>
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="34"/>
+                                                        <ColumnDefinition Width="*"/>
+                                                    </Grid.ColumnDefinitions>
+                                                    <TextBlock Text="{Binding Number}" FontWeight="SemiBold" Foreground="{DynamicResource AccentBrush}"/>
+                                                    <TextBlock x:Name="PresetName" Grid.Column="1" Text="{Binding Name}" TextTrimming="CharacterEllipsis"/>
+                                                </Grid>
+                                            </Button>
+                                            <!-- Store the playing station into this slot (netRemote.play.addPreset) -->
+                                            <Button Style="{StaticResource IconButton}" Content="&#xE74E;" HorizontalAlignment="Right"
+                                                    VerticalAlignment="Center" Margin="0,0,6,2" Command="{Binding StoreCommand}"
+                                                    ToolTip="{loc:T StorePresetTip}" AutomationProperties.Name="{loc:T StorePresetTip}"/>
+                                        </Grid>
                                         <DataTemplate.Triggers>
                                             <DataTrigger Binding="{Binding IsEmpty}" Value="True">
                                                 <Setter TargetName="PresetName" Property="Foreground" Value="{DynamicResource MutedBrush}"/>

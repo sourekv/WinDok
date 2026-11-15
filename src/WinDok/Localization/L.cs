@@ -128,6 +128,8 @@ public static class L
     public static string NavTop => Text();
     public static string EqNone => Text();
     public static string EmptyPreset => Text();
+    public static string ConfirmOverwritePreset(string number, string name, string station) =>
+        Format(nameof(ConfirmOverwritePreset), ("number", number), ("name", name), ("station", station));
 
     /// <summary>Key Play.&lt;state&gt;.</summary>
     public static string PlayState(Fsapi.PlayState state) => Get("Play." + state);

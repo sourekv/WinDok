@@ -285,6 +285,8 @@ public sealed class FakeRadioServer : IDisposable
             case "netremote.play.info.graphicuri": return (ok, Str(_power ? _graphic : ""));
             case "netremote.play.info.duration": return (ok, U32(_duration));
             case "netremote.play.position": return (ok, U32(_positionMs));
+            case "netremote.play.addpreset": return (ok, U32(0));
+            case "netremote.play.addpresetstatus": return (ok, U8(0));
             case "netremote.nav.state": return (ok, U8(_navState));
             case "netremote.nav.status":
                 if (_navState != 1) return ("FS_NODE_BLOCKED", null);
@@ -320,6 +322,8 @@ public sealed class FakeRadioServer : IDisposable
                 return "FS_OK";
             case "netremote.play.control":
                 return Control((int)n);
+            case "netremote.play.addpreset":
+                return AddPreset(n);
             case "netremote.nav.state":
                 _navState = n == 1 ? 1 : 0;
                 _navPath.Clear();
@@ -370,13 +374,31 @@ public sealed class FakeRadioServer : IDisposable
 
     private Folder? CurrentFolder() => _navPath.Count > 0 ? _navPath[^1] : CurrentMode.Browse;
 
-    /// <summary>10 preset slots; slots past the mode's stations stay empty, as on real radios.</summary>
+    private readonly Dictionary<int, string[]> _presetStore = new();
+
+    /// <summary>10 preset slots per mode; at first slots past the mode's stations stay empty, as on real radios.</summary>
     private string[] Presets()
     {
+        if (_presetStore.TryGetValue(_mode, out var stored)) return stored;
         var stations = CurrentMode.Stations;
-        if (stations.Length == 0 || CurrentMode.Tracks) return Array.Empty<string>();
-        return Enumerable.Range(0, 10).Select(i => i < stations.Length && i < 7 ? stations[i] : "").ToArray();
+        var presets = stations.Length == 0 || CurrentMode.Tracks
+            ? Array.Empty<string>()
+            : Enumerable.Range(0, 10).Select(i => i < stations.Length && i < 7 ? stations[i] : "").ToArray();
+        _presetStore[_mode] = presets;
+        return presets;
     }
+
+    /// <summary>netRemote.play.addPreset: the playing station goes to slot n (0-based), overwriting it.</summary>
+    private string AddPreset(long n)
+    {
+        var presets = Presets();
+        if (n < 0 || n >= presets.Length || !_power || _playStatus is not (1 or 2) || _name.Length == 0) return "FS_FAIL";
+        presets[n] = _name;
+        return "FS_OK";
+    }
+
+    /// <summary>Preset names of the current mode (tests).</summary>
+    public IReadOnlyList<string> PresetNames { get { lock (_lock) return Presets().ToArray(); } }
 
     private string ListNext(string node, long start, int max)
     {

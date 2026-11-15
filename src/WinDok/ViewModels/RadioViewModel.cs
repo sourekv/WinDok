@@ -28,7 +28,7 @@ public sealed class ModeOption : ObservableObject
     public bool IsSelected { get => _isSelected; set => Set(ref _isSelected, value); }
 }
 
-public sealed record PresetEntry(RadioPreset Preset, ICommand SelectCommand)
+public sealed record PresetEntry(RadioPreset Preset, ICommand SelectCommand, ICommand StoreCommand)
 {
     public string Number => Preset.Number.ToString();
     public string Name => Preset.IsEmpty ? L.EmptyPreset : Preset.Name;
@@ -106,6 +106,23 @@ public sealed class RadioViewModel : ObservableObject, IDisposable
     }
 
     public RadioConfig Config { get; }
+
+    /// <summary>Asks a yes/no question (set by the main window); without it nothing is overwritten.</summary>
+    public static Func<string, bool>? Confirm { get; set; }
+
+    /// <summary>
+    /// Stores the playing station into a preset slot; an occupied slot is overwritten only after
+    /// confirmation. The radio needs a moment before the list shows the new name.
+    /// </summary>
+    private async Task StorePresetAsync(RadioPreset slot)
+    {
+        var station = _status.Name;
+        if (station.Length == 0) return;
+        if (!slot.IsEmpty && Confirm?.Invoke(L.ConfirmOverwritePreset(slot.Number.ToString(), slot.Name, station)) != true) return;
+        await RunAsync(() => Radio.StorePresetAsync(slot.Key), poll: false);
+        await Task.Delay(800);
+        await LoadListAsync();
+    }
 
     private Radio Radio => _radio ?? throw new InvalidOperationException("Not connected.");
 
@@ -405,7 +422,9 @@ public sealed class RadioViewModel : ObservableObject, IDisposable
                 if (version != _listVersion) return;
                 Presets.Clear();
                 foreach (var p in presets)
-                    Presets.Add(new PresetEntry(p, new RelayCommand(_ => RunAsync(() => Radio.SelectPresetAsync(p.Key)), _ => !p.IsEmpty)));
+                    Presets.Add(new PresetEntry(p,
+                        new RelayCommand(_ => RunAsync(() => Radio.SelectPresetAsync(p.Key)), _ => !p.IsEmpty),
+                        new RelayCommand(_ => StorePresetAsync(p), _ => _status.Name.Length > 0)));
                 ListMessage = presets.Count == 0 ? L.Get("NoPresets") : null;
             }
         }
