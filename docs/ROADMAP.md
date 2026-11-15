@@ -47,7 +47,7 @@ Neither has `nav.preset.delete`, but both have `play.addPreset`.
    - A wrong match is worse than none, so require a close match.
    - A setting to switch it off.
 
-Option 1 alone matches the phone app; option 2 would go beyond it.
+Option 1 alone would match the phone app; option 2 would go beyond it.
 
 **Demo of option 2 (15 Nov 2026), done outside the app:**
 
@@ -60,7 +60,10 @@ Option 1 alone matches the phone app; option 2 would go beyond it.
 - Choosing by click count worked here. For less known stations the best match may be missing or wrong, and many entries have no logo at all.
 - It would be stored like the radio icons: `%APPDATA%\WinDok\logos\<normalised station name>.img`, downloaded from the station's site, not from radio-browser.
 
-**Decision:** option 2 will most likely **not** be done. The images are small and the matching is unreliable, and it adds an online dependency for little gain. If anything, option 1 (placeholder by source).
+**Decision:** neither option will be done.
+
+- Option 2 (online logos): the images are small, the matching is unreliable, and it adds an online dependency for little gain.
+- Option 1 (placeholder by source) was implemented and then reverted before release (15 Nov 2026). The reason is the protection of the source icons. The logos of Spotify, Amazon Music, DAB+ or Bluetooth are protected marks, so the app cannot use them. Generic symbols (a broadcast icon for Spotify and Amazon) would cover only some sources properly. A partial set is not wanted, so the music-note placeholder stays for every source.
 
 ### Alarms
 
