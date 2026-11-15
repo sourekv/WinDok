@@ -214,7 +214,35 @@ public sealed class Radio : IDisposable
 
     // ------------------------------------------------------------------ system
 
-    public Task SetPowerAsync(bool on, CancellationToken ct = default) => Client.SetAsync(Nodes.Power, on ? 1 : 0, ct);
+    /// <summary>Delay before checking whether a refused power command was carried out anyway.</summary>
+    public TimeSpan PowerCheckDelay { get; set; } = TimeSpan.FromSeconds(1.5);
+
+    /// <summary>
+    /// Switches the radio on or into standby. Some firmware answers FS_FAIL while it switches anyway;
+    /// then the power state is read back after a moment, and only a radio that really did not switch
+    /// counts as a refusal.
+    /// </summary>
+    public async Task SetPowerAsync(bool on, CancellationToken ct = default)
+    {
+        try
+        {
+            await Client.SetAsync(Nodes.Power, on ? 1 : 0, ct).ConfigureAwait(false);
+        }
+        catch (FsapiException ex) when (ex.HttpStatus is null)
+        {
+            await Task.Delay(PowerCheckDelay, ct).ConfigureAwait(false);
+            bool now;
+            try
+            {
+                now = await Client.GetNumberAsync(Nodes.Power, ct).ConfigureAwait(false) != 0;
+            }
+            catch (FsapiException)
+            {
+                throw ex;
+            }
+            if (now != on) throw;
+        }
+    }
 
     public async Task<IReadOnlyList<RadioMode>> GetModesAsync(CancellationToken ct = default)
     {

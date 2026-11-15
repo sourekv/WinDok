@@ -439,6 +439,11 @@ public sealed class RadioViewModel : ObservableObject, IDisposable
             IsOnline = true;
             if (_commandsRunning == 0) Error = null;
         }
+        catch (FsapiException ex) when (ex.HttpStatus is null)
+        {
+            // The radio answered but could not report its state (typically while it switches on or off):
+            // keep the last state and try again at the next poll; this is not a refused command.
+        }
         catch (Exception ex)
         {
             Fail(ex);

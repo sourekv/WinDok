@@ -65,6 +65,12 @@ public sealed class FakeRadioServer : IDisposable
 
     /// <summary>Newer firmware has netRemote.nav.preset.delete; older firmware does not know the node.</summary>
     public bool PresetDeleteSupported { get; set; }
+    /// <summary>Like some real firmware: a power SET answers FS_FAIL although the radio switches.</summary>
+    public bool PowerAnswersFail { get; set; }
+
+    /// <summary>A power SET answers FS_FAIL and the radio does not switch.</summary>
+    public bool PowerRefused { get; set; }
+
     /// <summary>netRemote.sys.clock.* and netRemote.sys.sleep; radios without a clock do not know them.</summary>
     public bool ClockSupported { get; set; }
 
@@ -336,8 +342,9 @@ public sealed class FakeRadioServer : IDisposable
         switch (node.ToLowerInvariant())
         {
             case "netremote.sys.power":
+                if (PowerRefused) return "FS_FAIL";
                 _power = n != 0;
-                return "FS_OK";
+                return PowerAnswersFail ? "FS_FAIL" : "FS_OK";
             case "netremote.sys.mode":
                 if (n < 0 || n >= _modes.Length || !_modes[n].Selectable) return "FS_FAIL";
                 SetMode((int)n);

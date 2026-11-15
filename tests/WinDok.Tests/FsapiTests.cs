@@ -350,4 +350,25 @@ public sealed class FsapiTests : IDisposable
     public void ParseClock_ReadsRadioFormat(string date, string time, string? expected) =>
         Assert.Equal(expected is null ? null : DateTime.Parse(expected, System.Globalization.CultureInfo.InvariantCulture),
             Radio.ParseClock(date, time));
+
+    [Fact]
+    public async Task Power_RefusedButCarriedOut_CountsAsDone()
+    {
+        _radio.PowerCheckDelay = TimeSpan.FromMilliseconds(10);
+        _server.PowerAnswersFail = true;
+        await _radio.SetPowerAsync(false);
+        Assert.False(_server.Power);
+        await _radio.SetPowerAsync(true);
+        Assert.True(_server.Power);
+    }
+
+    [Fact]
+    public async Task Power_ReallyRefused_IsReported()
+    {
+        _radio.PowerCheckDelay = TimeSpan.FromMilliseconds(10);
+        _server.PowerRefused = true;
+        var ex = await Assert.ThrowsAsync<FsapiException>(() => _radio.SetPowerAsync(false));
+        Assert.Equal(FsapiStatus.Fail, ex.Status);
+        Assert.True(_server.Power);
+    }
 }
