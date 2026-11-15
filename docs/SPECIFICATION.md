@@ -1,6 +1,6 @@
 # WinDok – Functional Specification
 
-Version 0.4.11 · Windows 10/11 desktop application for remote control of internet radios with a Frontier Silicon chip.
+Version 0.4.12 · Windows 10/11 desktop application for remote control of internet radios with a Frontier Silicon chip.
 
 This document describes **what** the app does from the user's point of view. How it is built is in [TECHNICAL.md](TECHNICAL.md). UI texts are quoted from the English dictionary (`en.json`); the Czech texts are equivalent.
 
@@ -44,7 +44,7 @@ From top to bottom:
 3. **Search network** (accent button): starts discovery (section 4.1). While it runs, a progress bar and *Searching the network for radios…* appear under the buttons.
 4. **+ Add by IP…**: opens the *Add radio* dialog (section 6).
 5. Status line with the result of the last search: *Radios found: {found}, new: {new}*, the hint from *ScanNothing*, or *Search failed: {message}*.
-6. **Settings**: menu with *Language*, *Theme* (sections 9, 10) and *Diagnostic log* (section 11).
+6. **Settings**: menu with *Language*, *Theme* (sections 9, 10) and *Diagnostics* (section 13.1).
 
 Selecting a radio in the list shows it in the main area. The selection is remembered and restored at the next start.
 
@@ -229,7 +229,7 @@ PINs are stored in plain text (they protect the radio in the home network only).
 
 **Location:** `%APPDATA%\WinDok\winDok.log`, that is `C:\Users\<user name>\AppData\Roaming\WinDok\winDok.log`, in the same folder as `settings.json`. To open the folder, type `%APPDATA%\WinDok` into the address bar of File Explorer or into *Run* (Win+R).
 
-**Switching on and off:** *Settings* (the gear at the bottom left), *Diagnostic log*. It is a check item, off by default, and the choice is saved. Hovering over the item shows the full path of the file.
+**Switching on and off:** *Settings* (the gear at the bottom left), *Diagnostics* (Czech: *Diagnostika*). It is a check item, off by default, and the choice is saved. Hovering over the item shows the full path of the file.
 
 - **Off:** nothing is written. An existing file is left as it is; delete it by hand if it is not needed.
 - **On:** the first line is *Log switched on* with the version. From then on, also after a restart, the log records:

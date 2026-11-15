@@ -26,7 +26,7 @@ Documentation: [functional specification](docs/SPECIFICATION.md) (what the app d
 
 Settings and the radio list are stored in `%APPDATA%\WinDok\settings.json`. PINs are stored in plain text.
 
-A diagnostic log can be switched on in the *Settings* menu (*Diagnostic log*, off by default). It is written to `%APPDATA%\WinDok\winDok.log` and kept under 256 kB; see [SPECIFICATION.md](docs/SPECIFICATION.md), section 13.1.
+A diagnostic log can be switched on in the *Settings* menu (*Diagnostics*, off by default). It is written to `%APPDATA%\WinDok\winDok.log` and kept under 256 kB; see [SPECIFICATION.md](docs/SPECIFICATION.md), section 13.1.
 
 ### Sessions
 

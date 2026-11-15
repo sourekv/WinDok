@@ -1,6 +1,6 @@
 # WinDok – Technical Documentation
 
-Version 0.4.11. This document explains how WinDok is built and how it talks to the radios. What the app does for the user is in [SPECIFICATION.md](SPECIFICATION.md).
+Version 0.4.12. This document explains how WinDok is built and how it talks to the radios. What the app does for the user is in [SPECIFICATION.md](SPECIFICATION.md).
 
 ## 1. Overview
 
@@ -322,7 +322,7 @@ Saving writes `settings.json.tmp` and then moves it over the file, so a crash ca
 | Item | Detail |
 |---|---|
 | File | `AppLog.FilePath` = the folder of `AppSettings.FilePath` + `winDok.log`, normally `%APPDATA%\WinDok\winDok.log`. With `WINDOK_SETTINGS` the log moves next to that settings file, so test runs do not write into the real log. |
-| Switch | `AppLog.Enabled`, loaded from `AppSettings.Logging` in `App.OnStartup` before the first line, and changed by the *Diagnostic log* item of the settings menu (`MainWindow.SettingsButton_Click`). When it is false, `Write` returns at once. |
+| Switch | `AppLog.Enabled`, loaded from `AppSettings.Logging` in `App.OnStartup` before the first line, and changed by the *Diagnostics* item of the settings menu (`MainWindow.SettingsButton_Click`). When it is false, `Write` returns at once. |
 | Format | one line per entry: local time `yyyy-MM-dd HH:mm:ss.fff`, two spaces, text; UTF-8 |
 | Size | `Trim` before every write: over 256 kB (`MaxBytes`) the file is cut to its last 128 kB |
 | Threads | a lock around trim and append; I/O errors and missing rights are swallowed, logging never breaks the app |
