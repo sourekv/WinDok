@@ -18,6 +18,10 @@ public sealed class RadioConfig
     /// <summary>Last name reported by the radio, shown while it is offline.</summary>
     public string? RadioName { get; set; }
 
+    /// <summary>Last firmware version and radio ID reported by the radio, for the details while it is not connected.</summary>
+    public string? Firmware { get; set; }
+    public string? RadioId { get; set; }
+
     public string Pin { get; set; } = Fsapi.FsapiClient.DefaultPin;
 
     public Uri ResolveFsapiUrl() =>

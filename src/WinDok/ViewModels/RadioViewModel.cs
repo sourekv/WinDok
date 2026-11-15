@@ -167,14 +167,14 @@ public sealed class RadioViewModel : ObservableObject, IDisposable
         : !_isOnline && _error is not null ? L.Offline
         : null;
 
-    /// <summary>Technical details (firmware, radio ID, FSAPI URL) for the header tooltip and the edit dialog.</summary>
+    /// <summary>Technical details (address, firmware, radio ID, FSAPI URL) for the tooltips and the edit dialog.</summary>
     public string Details
     {
         get
         {
             var lines = new List<string> { $"{L.Get("DetailAddress")}: {Config.Host}" };
-            if (_info is { Version.Length: > 0 }) lines.Add($"{L.Get("DetailFirmware")}: {_info.Version}");
-            if (_info is { RadioId.Length: > 0 }) lines.Add($"{L.Get("DetailRadioId")}: {_info.RadioId}");
+            if (Config.Firmware is { Length: > 0 } firmware) lines.Add($"{L.Get("DetailFirmware")}: {firmware}");
+            if (Config.RadioId is { Length: > 0 } id) lines.Add($"{L.Get("DetailRadioId")}: {id}");
             lines.Add($"FSAPI: {Config.ResolveFsapiUrl()}");
             return string.Join(Environment.NewLine, lines);
         }
@@ -300,6 +300,13 @@ public sealed class RadioViewModel : ObservableObject, IDisposable
                 Config.RadioName = _info.FriendlyName;
                 _configChanged();
                 OnPropertyChanged(nameof(Name));
+            }
+            if ((_info.Version.Length > 0 && _info.Version != Config.Firmware) || (_info.RadioId.Length > 0 && _info.RadioId != Config.RadioId))
+            {
+                // remembered so every radio in the list shows the same details, connected or not
+                if (_info.Version.Length > 0) Config.Firmware = _info.Version;
+                if (_info.RadioId.Length > 0) Config.RadioId = _info.RadioId;
+                _configChanged();
             }
 
             var modes = await _radio.GetModesAsync();

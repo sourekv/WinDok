@@ -73,6 +73,8 @@ public partial class RadioDialog : Window
             Name = NameBox.Text.Trim() is { Length: > 0 } name ? name : null,
             RadioName = radio.Name != host ? radio.Name : sameHost ? _original!.RadioName : null,
             Pin = pin,
+            Firmware = sameHost ? _original!.Firmware : null,
+            RadioId = sameHost ? _original!.RadioId : null,
         };
         DialogResult = true;
     }
