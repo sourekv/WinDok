@@ -34,6 +34,21 @@ Neither has `nav.preset.delete`, but both have `play.addPreset`.
 1. Is the fallback worth its side effects, or should reordering be offered only where the firmware has swap?
 2. Does `nav.preset.swap` exist on newer firmware (FS2340 / FS5332, V4.x) and how exactly is it triggered? This needs such a radio, or the firmware strings.
 
+### Artwork when the radio sends none
+
+**Situation (15 Nov 2026):** the cover box in *Now playing* shows `netRemote.play.info.graphicUri`, the same image the vendor's phone app shows (e.g. the station logo of The Jazz Groove on internet radio). For some stations the radio sends no image (`graphicUri` empty): typically DAB and FM, e.g. ČRo Radiožurnál on DAB on radio B. WinDok then shows a music-note placeholder. The phone app shows a generic icon of the source (DAB) instead. The firmware has no other image node: `play.info.providerLogoUri` does not exist on FS2026 V2.11 / V2.14. The content of the radio's display cannot be read over FSAPI at all.
+
+**Options:**
+
+1. **Placeholder by source** (simple, offline): when there is no image, show an icon by the mode id from `sys.caps.validModes`: antenna for DAB / FM, globe for internet radio, the Bluetooth symbol, a note for the music player, a cable for AUX, the Spotify mode with a generic streaming icon (no Spotify logo).
+2. **Station logo from radio-browser.info** (optional, online): look the station name up in the open [radio-browser.info](https://www.radio-browser.info) database (free, no account) and cache the logo like the radio icons.
+   - Only the station name leaves the PC.
+   - Names need tolerant matching (the radio sends `CRo-RADIOZURNAL`, the database has `ČRo Radiožurnál`): normalise diacritics, case and punctuation, and prefer a station from the same country.
+   - A wrong match is worse than none, so require a close match.
+   - A setting to switch it off.
+
+Option 1 alone matches the phone app; option 2 would go beyond it.
+
 ### Alarms
 
 **FSAPI:** `netRemote.sys.alarm.config` (a list), `.configChanged`, `.current`, `.duration`, `.snooze`, `.snoozing`, `.status`. None of these exist on the two radios above (the clock and the sleep timer do, and are implemented since 0.4.0), so alarms could only be implemented against the simulator until a radio with them is available.
