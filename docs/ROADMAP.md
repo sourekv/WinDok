@@ -6,7 +6,7 @@ Planned features. Nothing here is implemented yet.
 
 ### Reordering presets
 
-**Goal:** move a preset to another position in the list (for example with ▲ / ▼ buttons on the preset row, or by drag and drop), so the user can arrange the presets of a source without setting them up again on the radio.
+**Goal:** move a preset to another position in the list (for example with *Move up* / *Move down* buttons on the preset row, or by drag and drop), so the user can arrange the presets of a source without setting them up again on the radio.
 
 **FSAPI:** newer firmware has `netRemote.nav.preset.swap.index1`, `netRemote.nav.preset.swap.index2` and `netRemote.nav.preset.swap.swap`. The names come from the strings of the vendor's phone app. The order of use is assumed and not verified: set both indexes, then trigger the swap. These nodes probably need the navigation context (`nav.state = 1`), like `nav.preset.delete`.
 
@@ -22,7 +22,7 @@ Neither has `nav.preset.delete`, but both have `play.addPreset`.
 1. **Native:** detect `nav.preset.swap.swap` at connect time (a GET answering anything but `FS_NODE_DOES_NOT_EXIST`, as for `nav.preset.delete`). Where it exists, a move is a sequence of adjacent swaps.
 2. **Fallback for firmware without swap**, built on `selectPreset` + `play.addPreset`. `addPreset` stores the station that is *playing*, so every copy goes through playback:
    - A swap or move is a cycle of slots, and needs one free slot as temporary storage besides the playing station.
-   - Example, swapping A and B through an empty slot T: play A → store to T; play B → store to A; play T → store to B.
+   - Example, swapping A and B through an empty slot T: play A and store it to T; play B and store it to A; play T and store it to B.
    - Afterwards T holds a duplicate. On firmware without `nav.preset.delete` it cannot be emptied again.
    - The radio audibly plays each station involved, and each store needs the station to be playing (wait for `play.status`, plus the ~800 ms the list needs to update).
    - It only works for sources where presets are stations that can be stored again (internet radio, DAB, FM). Restore the station that was playing before.

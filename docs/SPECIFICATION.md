@@ -44,7 +44,7 @@ From top to bottom:
 3. **Search network** (accent button): starts discovery (section 4.1). While it runs, a progress bar and *Searching the network for radios…* appear under the buttons.
 4. **+ Add by IP…**: opens the *Add radio* dialog (section 6).
 5. Status line with the result of the last search: *Radios found: {found}, new: {new}*, the hint from *ScanNothing*, or *Search failed: {message}*.
-6. **⚙ Settings**: menu with *Language* and *Theme* (sections 9, 10).
+6. **Settings**: menu with *Language* and *Theme* (sections 9, 10).
 
 Selecting a radio in the list shows it in the main area. The selection is remembered and restored at the next start.
 
@@ -54,7 +54,7 @@ With no radio selected: the title *Select or add a radio* and a short explanatio
 
 With a radio selected, from top to bottom:
 
-1. **Header**: picture (64 px), the radio name (22 pt) and under it the state (*Connecting…* / *Unavailable*) if any. Hovering over the picture or the name shows the details (section 3.4). On the right: 🕒 *Radio clock* (section 8.3; only on radios with a clock), ✎ *Edit (name, address, PIN)*, 🗑 *Remove* and the round **power** button *Turn on / off* (accent when the radio is on).
+1. **Header**: picture (64 px), the radio name (22 pt) and under it the state (*Connecting…* / *Unavailable*) if any. Hovering over the picture or the name shows the details (section 3.4). On the right: *Radio clock* (section 8.3; only on radios with a clock), *Edit (name, address, PIN)*, *Remove* and the round **power** button *Turn on / off* (accent when the radio is on).
 2. **Error line**: the last error in words (section 11); it disappears after the next successful request.
 3. **Standby panel** (radio reachable and in standby): *The radio is in standby*, *Turn it on with the power button at the top right.* Nothing else is shown.
 4. When the radio is on:
@@ -109,7 +109,7 @@ See section 6. The address can be:
 - **Artist – Album**, when the radio sends them.
 - **State**: *Idle*, *Buffering…*, *Playing*, *Paused*, *Playback error*, *Stopped*.
 - **Progress** bar with `m:ss / m:ss` for tracks with a known length (media player, podcasts). Live streams have none.
-- **Buttons**: ⏮ *Previous*, ⏯ *Play / pause* (accent), ⏹ *Stop*, ⏭ *Next*. Only the buttons the radio allows for the current source and station are shown; the radio reports them itself (`play.caps`). *Previous* / *Next* move through stations or tracks.
+- **Buttons**: *Previous*, *Play / pause* (accent), *Stop*, *Next*. Only the buttons the radio allows for the current source and station are shown; the radio reports them itself (`play.caps`). *Previous* / *Next* move through stations or tracks.
 
 | Source (Hama FS2026) | Buttons while playing |
 |---|---|
@@ -145,14 +145,14 @@ Title *Add radio* or *Edit radio*. Fields:
 
 ## 8. Presets and browsing
 
-Two tabs: **Presets** and **Browse**. On the right: ⟳ *Reload*; for *Browse* also *Back to top* and *Up one level*. A progress bar shows while a list loads. The list is reloaded when the source changes or the radio is switched on.
+Two tabs: **Presets** and **Browse**. On the right: *Reload*; for *Browse* also *Back to top* and *Up one level*. A progress bar shows while a list loads. The list is reloaded when the source changes or the radio is switched on.
 
 ### 8.1 Presets
 
 - The presets of the **current source** (each source has its own presets on the radio), numbered from 1, including empty slots shown as *(empty)*.
 - A click on a preset plays it. Empty slots cannot be clicked.
-- 💾 *Store the station playing now here* on every row stores the station playing now into that slot. An occupied slot asks first: *Replace preset {number} “{name}” with “{station}”?*. Disabled when nothing is playing.
-- 🗑 *Delete preset* on occupied rows asks *Delete preset {number} “{name}”?*. It is shown only on firmware that can delete presets. Older firmware (e.g. V2.11 and V2.14 on FS2026) cannot; presets there can only be overwritten.
+- *Store the station playing now here* on every row stores the station playing now into that slot. An occupied slot asks first: *Replace preset {number} “{name}” with “{station}”?*. Disabled when nothing is playing.
+- *Delete preset* on occupied rows asks *Delete preset {number} “{name}”?*. It is shown only on firmware that can delete presets. Older firmware (e.g. V2.11 and V2.14 on FS2026) cannot; presets there can only be overwritten.
 - A source without presets shows *This source has no presets.*
 
 ### 8.2 Browse
@@ -165,7 +165,7 @@ Two tabs: **Presets** and **Browse**. On the right: ⟳ *Reload*; for *Browse* a
 
 ### 8.3 Radio clock
 
-The 🕒 button in the header opens the *Radio clock* dialog. The button is shown only on radios that report a clock.
+The clock button in the header opens the *Radio clock* dialog. The button is shown only on radios that report a clock.
 
 - **TIME ON THE RADIO**: the radio's time (large, with seconds) and its date in words, read when the dialog opens and then ticking. The time follows the format switch below as a preview.
 - *24-hour clock*: switch; off = 12-hour clock on the radio's display.
@@ -180,11 +180,11 @@ Settings the radio does not have are hidden. Setting the time by hand is not off
 ## 9. Languages
 
 - Czech and English. The default is the Windows display language, or English if it is not supported.
-- ⚙ → *Language*: *Same as Windows*, *Čeština*, *English*. The change applies at once, without a restart, and is saved.
+- *Settings*, *Language*: *Same as Windows*, *Čeština*, *English*. The change applies at once, without a restart, and is saved.
 
 ## 10. Theme
 
-- ⚙ → *Theme*: *Same as Windows* (default), *Light*, *Dark*. The change applies at once and is saved.
+- *Settings*, *Theme*: *Same as Windows* (default), *Light*, *Dark*. The change applies at once and is saved.
 - With *Same as Windows*, the app follows a change of the Windows app mode while it runs.
 
 ## 11. State, refresh and errors

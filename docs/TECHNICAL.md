@@ -146,9 +146,9 @@ Play has no bit; it is always possible when nothing plays.
 
 | Source | `play.caps` | Bits | Pause | Stop | Next / previous |
 |---|---|---|---|---|---|
-| Internet radio, live stream playing | 2050 | Stop, AddPreset | refused | ✓ | – |
-| Internet radio, buffering | 2048 | AddPreset | – | – | – |
-| DAB | 2060 | SkipNext, SkipPrevious, AddPreset | refused | refused | ✓ |
+| Internet radio, live stream playing | 2050 | Stop, AddPreset | refused | works | not offered |
+| Internet radio, buffering | 2048 | AddPreset | not offered | not offered | not offered |
+| DAB | 2060 | SkipNext, SkipPrevious, AddPreset | refused | refused | works |
 
 Both refusals were checked by sending the command: the radio answered `FS_FAIL` and kept playing.
 
@@ -173,7 +173,7 @@ Both refusals were checked by sending the command: the radio answered `FS_FAIL` 
 
 ### 3.2 Confirming an answer
 
-1. `GET http://<host>/devices` (and `http://<host>:<location port>/devices`) → `<netRemote><friendlyName>…</friendlyName><webfsapi>http://<host>:80/fsapi</webfsapi></netRemote>`. This gives the real FSAPI URL and name.
+1. `GET http://<host>/devices` (and `http://<host>:<location port>/devices`) returns `<netRemote><friendlyName>…</friendlyName><webfsapi>http://<host>:80/fsapi</webfsapi></netRemote>`. This gives the real FSAPI URL and name.
 2. If `/devices` does not answer but the SSDP answer had a Frontier Silicon search target: the name is read from the UPnP description (`LOCATION`, `friendlyName`), and the FSAPI URL is derived from the host.
 3. A plain DLNA renderer without `/devices` is ignored, so TVs and other renderers do not show up.
 
@@ -220,11 +220,11 @@ Dispose()    ─► timer stopped, list loads cancelled, FsapiClient disposed
 
 **ConnectAsync** creates `Radio` / `FsapiClient` with the configured FSAPI URL and PIN, then:
 
-1. `GetInfoAsync` (name, version, ID, volume steps) → `VolumeMax = steps − 1`. The radio's name and identity are saved to the config when they changed.
-2. `GetModesAsync` → source buttons (selectable ones only).
-3. `GetEqPresetsAsync` → EQ menu (errors mean "no EQ").
+1. `GetInfoAsync` (name, version, ID, volume steps) sets `VolumeMax = steps − 1`. The radio's name and identity are saved to the config when they changed.
+2. `GetModesAsync` fills the source buttons (selectable ones only).
+3. `GetEqPresetsAsync` fills the EQ menu (errors mean "no EQ").
 4. `SupportsPresetDeleteAsync`.
-5. `GetClockAsync` → `HasClock` (the clock button). A radio without `clock.localTime` has no clock.
+5. `GetClockAsync` sets `HasClock` (the clock button). A radio without `clock.localTime` has no clock.
 6. The first `PollAsync`.
 
 Any failure leaves the radio not connected; the next tick tries again.
@@ -319,7 +319,7 @@ Saving writes `settings.json.tmp` and then moves it over the file, so a crash ca
 
 ## 7. Localization
 
-- Dictionaries: `Languages/cs.json`, `Languages/en.json` (flat key → text, `{placeholder}` for values), and `languages.json` (list and fallback `en`). All are embedded resources.
+- Dictionaries: `Languages/cs.json`, `Languages/en.json` (flat key to text, `{placeholder}` for values), and `languages.json` (list and fallback `en`). All are embedded resources.
 - `L` (`Localization/L.cs`) gives typed access: properties for plain texts, methods for texts with values (`ConfirmOverwritePreset(number, name, station)`, `ScanFound(found, fresh)`…), `PlayState(state)`, `DescribeError(ex)`. A missing key shows as `[Key]`; the tests make sure that never ships.
 - XAML uses `{loc:T Key}`, a binding that updates when `L.Current` changes (`L.LanguageChanged`), so switching the language needs no restart. View models re-raise their texts on that event.
 - Composed keys (`Play.<PlayState>`) are covered by a test that every enum value has a text.
@@ -332,8 +332,8 @@ Saving writes `settings.json.tmp` and then moves it over the file, so a crash ca
 
 | Area | What is checked |
 |---|---|
-| Client | session creation, wrong PIN (403), session takeover → new session, retry, `GET_MULTIPLE` and the fallback without it, paged lists, URL building |
-| Radio | info, status, power, modes, volume, mute, EQ, sleep timer (set, read, off, standby when it runs out), clock (read, set every setting, radio without a clock, date/time parsing), play/pause/stop/next, pause → stop fallback, `play.caps` (per source, missing on old firmware), presets (list, select, store, delete supported / unsupported), browsing (open, up, root, play), navigation after a source change on the radio |
+| Client | session creation, wrong PIN (403), session takeover followed by a new session and a retry, `GET_MULTIPLE` and the fallback without it, paged lists, URL building |
+| Radio | info, status, power, modes, volume, mute, EQ, sleep timer (set, read, off, standby when it runs out), clock (read, set every setting, radio without a clock, date/time parsing), play/pause/stop/next, stop as the fallback for a refused pause, `play.caps` (per source, missing on old firmware), presets (list, select, store, delete supported / unsupported), browsing (open, up, root, play), navigation after a source change on the radio |
 | Discovery | address check (`/devices`, FSAPI answer, other HTTP servers rejected); identity read without a session. The SSDP part is verified manually against the simulator and real radios. |
 | Languages | same keys and placeholders in all dictionaries, every typed `L` member and every key used in XAML and code exists, composed keys exist, language resolution order |
 
@@ -377,7 +377,7 @@ dotnet test
 dotnet publish src/WinDok/WinDok.csproj -c Release -o publish
 ```
 
-The release is self-contained, single-file and compressed (`win-x64`) → `publish/WinDok.exe`. The version is `<Version>` in `src/WinDok/WinDok.csproj`; raise it with every user-visible change.
+The release is self-contained, single-file and compressed (`win-x64`), written to `publish/WinDok.exe`. The version is `<Version>` in `src/WinDok/WinDok.csproj`; raise it with every user-visible change.
 
 Environment variables for testing (never saved): `WINDOK_SETTINGS`, `WINDOK_LANG`, `WINDOK_THEME`.
 

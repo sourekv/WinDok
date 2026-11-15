@@ -11,7 +11,7 @@ Documentation: [functional specification](docs/SPECIFICATION.md) (what the app d
 - **Discovery**: SSDP/UPnP search on all local networks (`urn:schemas-frontier-silicon-com:undok:fsapi:1`, `…fs_reference:fsapi:1` and DLNA `MediaRenderer`). Each answer is confirmed with `GET /devices`, which gives the radio's name and FSAPI URL. The search runs on its own at the first start and from *Search network*.
 - **Add by IP**: manually by address (`192.168.1.20`, `radio.local:8080` or a full URL `http://…/fsapi`), with a check that FSAPI answers there.
 - **Picture of the radio** in the list and the header: the radio's own icon from its UPnP description (`iconList` in `dd.xml`, port 8080), cached in `%APPDATA%\WinDok\icons\` so it shows while the radio is off.
-- **PIN** per radio, default `1234` (on the radio: network settings → NetRemote PIN).
+- **PIN** per radio, default `1234` (on the radio: network settings, NetRemote PIN).
 - **On / off**, **source** (`netRemote.sys.mode` from the list `netRemote.sys.caps.validModes`).
 - **Now playing**: name, text, artist / album, cover art (`netRemote.play.info.*`), state, progress for tracks with a duration.
 - **Previous / play-pause / stop / next** (`netRemote.play.control`). Live streams cannot pause, so *pause* falls back to *stop*.
@@ -22,13 +22,13 @@ Documentation: [functional specification](docs/SPECIFICATION.md) (what the app d
 - **Presets** of the current source: list and play (`netRemote.nav.presets`, `netRemote.nav.action.selectPreset`); store the station playing now into a preset (`netRemote.play.addPreset`, asks before overwriting an occupied one); delete a preset (`netRemote.nav.preset.delete`). Delete is shown only where the firmware has the node. Older firmware (e.g. V2.11 / V2.14 on FS2026) does not have it, so presets there can only be overwritten.
 - **Browse**: folders and items of the source, up, back to the top, play (`netRemote.nav.list`, `nav.action.navigate`, `nav.action.selectItem`, waiting for `nav.status`).
 - State refreshes every 2 s while a radio is shown (in one `GET_MULTIPLE` request; older firmware gets one `GET` per value).
-- Czech and English interface (default: Windows language), light / dark theme (default: Windows). Both are in the ⚙ menu.
+- Czech and English interface (default: Windows language), light / dark theme (default: Windows). Both are in the *Settings* menu.
 
 Settings and the radio list are stored in `%APPDATA%\WinDok\settings.json`. PINs are stored in plain text.
 
 ### Sessions
 
-The radio keeps a single FSAPI session. When another controller (a phone app, another PC) connects, it takes the session over. WinDok then opens a new one with the next request (HTTP 404 → `CREATE_SESSION` → retry), so the controllers keep taking it from each other. This is how FSAPI works, not a WinDok bug.
+The radio keeps a single FSAPI session. When another controller (a phone app, another PC) connects, it takes the session over. WinDok then opens a new one with the next request (HTTP 404, then `CREATE_SESSION`, then a retry), so the controllers keep taking it from each other. This is how FSAPI works, not a WinDok bug.
 
 ## Not implemented yet
 
