@@ -10,11 +10,23 @@ public partial class App : Application
 
     protected override void OnStartup(StartupEventArgs e)
     {
+        AppLog.Write($"Start, version {AppLog.Version}, process {Environment.ProcessId}");
         DispatcherUnhandledException += (_, args) =>
         {
+            AppLog.Error("UI thread", args.Exception);
             MessageBox.Show(args.Exception.Message, L.ErrorCaption, MessageBoxButton.OK, MessageBoxImage.Error);
             args.Handled = true;
         };
+        // Exceptions that end the process (background threads) and unobserved task failures: logged only.
+        AppDomain.CurrentDomain.UnhandledException += (_, args) =>
+            AppLog.Write($"FATAL (terminating: {args.IsTerminating}): {args.ExceptionObject}");
+        TaskScheduler.UnobservedTaskException += (_, args) =>
+        {
+            AppLog.Error("background task", args.Exception);
+            args.SetObserved();
+        };
+        SessionEnding += (_, args) => AppLog.Write($"Windows session ending ({args.ReasonSessionEnding})");
+        Exit += (_, args) => AppLog.Write($"Exit, code {args.ApplicationExitCode}");
         Settings = AppSettings.Load();
         // WINDOK_LANG=cs|en overrides the start language for testing (not saved).
         L.Current = L.Resolve(Environment.GetEnvironmentVariable("WINDOK_LANG") is { Length: > 0 } forced && L.IsSupported(forced)

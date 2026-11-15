@@ -457,7 +457,9 @@ public sealed class RadioViewModel : ObservableObject, IDisposable
     private void Fail(Exception ex)
     {
         if (_disposed) return;
-        Error = L.DescribeError(ex);
+        var text = L.DescribeError(ex);
+        if (text != _error) AppLog.Write($"{Config.Host}: {ex.GetType().Name}: {ex.Message}");
+        Error = text;
         // A refused command (FS_FAIL…) does not mean the radio is gone; transport errors do.
         if (ex is not FsapiException { HttpStatus: null }) IsOnline = false;
     }
