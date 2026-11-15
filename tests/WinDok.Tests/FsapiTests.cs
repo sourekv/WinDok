@@ -147,6 +147,16 @@ public sealed class FsapiTests : IDisposable
     }
 
     [Fact]
+    public async Task ReadIdentity_WorksWithoutSession()
+    {
+        var (firmware, _) = await RadioDiscovery.ReadIdentityAsync(new Uri(_server.BaseUrl, "fsapi"), "1234");
+        Assert.Equal("fake-radio V1.0 (WinDok test)", firmware);
+        Assert.DoesNotContain(_server.Log, l => l.Contains("CREATE_SESSION"));
+        var (wrongPin, _) = await RadioDiscovery.ReadIdentityAsync(new Uri(_server.BaseUrl, "fsapi"), "0000");
+        Assert.Null(wrongPin);
+    }
+
+    [Fact]
     public async Task StorePreset_PutsPlayingStationIntoSlot()
     {
         await _radio.ControlAsync(PlayCommand.Next); // now "Classic Hits 80s"

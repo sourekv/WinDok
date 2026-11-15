@@ -295,6 +295,29 @@ public static class RadioDiscovery
     }
 
     /// <summary>Downloads the radio's picture (see <see cref="GetIconUrlAsync"/>); null when there is none.</summary>
+    /// <summary>
+    /// Firmware version and radio ID read with the PIN alone, without creating a session, so a radio
+    /// that is controlled from elsewhere (UNDOK, another WinDok) is not disturbed. Nulls when unavailable.
+    /// </summary>
+    public static async Task<(string? Firmware, string? RadioId)> ReadIdentityAsync(Uri fsapiUrl, string pin, CancellationToken ct = default)
+    {
+        async Task<string?> Read(string node)
+        {
+            try
+            {
+                var url = new Uri(fsapiUrl.ToString().TrimEnd('/') + "/GET/" + node + "?pin=" + Uri.EscapeDataString(pin));
+                var root = XDocument.Parse(await Http.GetStringAsync(url, ct)).Root;
+                if (root is null || FsapiClient.ParseStatus(root.Element("status")?.Value) != FsapiStatus.Ok) return null;
+                return root.Element("value")?.Value is { Length: > 0 } text ? text.Trim() : null;
+            }
+            catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or System.Xml.XmlException)
+            {
+                return null;
+            }
+        }
+        return (await Read(Nodes.Version), await Read(Nodes.RadioId));
+    }
+
     public static async Task<byte[]?> DownloadIconAsync(string host, CancellationToken ct = default)
     {
         var url = await GetIconUrlAsync(host, ct).ConfigureAwait(false);

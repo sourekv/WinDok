@@ -108,6 +108,32 @@ public sealed class RadioViewModel : ObservableObject, IDisposable
         L.LanguageChanged += OnLanguageChanged;
         _icon = RadioIcons.LoadCached(Config.Host);
         _ = RefreshIconAsync();
+        _ = RefreshIdentityAsync();
+    }
+
+    /// <summary>Reads firmware and radio ID of every radio in the list (no session needed) for the details.</summary>
+    private async Task RefreshIdentityAsync()
+    {
+        try
+        {
+            var (firmware, id) = await RadioDiscovery.ReadIdentityAsync(Config.ResolveFsapiUrl(), Config.Pin);
+            if (_disposed) return;
+            RememberIdentity(firmware, id);
+        }
+        catch (Exception)
+        {
+            // the radio is off or unreachable: keep what is remembered
+        }
+    }
+
+    private void RememberIdentity(string? firmware, string? id)
+    {
+        var changed = false;
+        if (firmware is { Length: > 0 } && firmware != Config.Firmware) { Config.Firmware = firmware; changed = true; }
+        if (id is { Length: > 0 } && id != Config.RadioId) { Config.RadioId = id; changed = true; }
+        if (!changed) return;
+        _configChanged();
+        OnPropertyChanged(nameof(Details));
     }
 
     private ImageSource? _icon;
@@ -301,13 +327,7 @@ public sealed class RadioViewModel : ObservableObject, IDisposable
                 _configChanged();
                 OnPropertyChanged(nameof(Name));
             }
-            if ((_info.Version.Length > 0 && _info.Version != Config.Firmware) || (_info.RadioId.Length > 0 && _info.RadioId != Config.RadioId))
-            {
-                // remembered so every radio in the list shows the same details, connected or not
-                if (_info.Version.Length > 0) Config.Firmware = _info.Version;
-                if (_info.RadioId.Length > 0) Config.RadioId = _info.RadioId;
-                _configChanged();
-            }
+            RememberIdentity(_info.Version, _info.RadioId);
 
             var modes = await _radio.GetModesAsync();
             Modes.Clear();
