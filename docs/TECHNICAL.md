@@ -385,7 +385,14 @@ Command-line options: `--pin`, `--name`, `--no-multiple`, `--no-preset-delete`, 
 
 ### 8.4 Real hardware verified
 
-Two Hama DIR3600MBT radios on FS2026 firmware, V2.11.12c (radio A) and V2.14.20c (radio B). Radio B is a later hardware revision; its physical changes are cosmetic. Verified: discovery over Wi-Fi, power, sources, volume, presets (play, store), icons, the identity read without a session, and reading the clock (24 h, source FM, UTC+1, sleep timer present). Neither has `nav.preset.delete`, `nav.preset.swap.*` or `sys.alarm.*`. Changing the clock settings and the sleep timer has been verified on the simulator only.
+Two Hama DIR3600MBT radios on FS2026 firmware, V2.11.12c (radio A) and V2.14.20c (radio B). Radio B is a later hardware revision; its physical changes are cosmetic. Its firmware adds the source *Amazon Music* (`AIRABLE_AMAZON_MP`).
+
+| Radio | Firmware | Sources (`sys.caps.validModes`, read 15 Nov 2026) |
+|---|---|---|
+| Radio A | `ir-mmi-FS2026-0500-0416_V2.11.12c.EX65964-1B2` | IR, Spotify, DMR, MP, DAB, FM, AUXIN, BLUETOOTH |
+| Radio B | `ir-mmi-FS2026-0500-0723_V2.14.20c.EX73804-1A19` | IR, AIRABLE_AMAZON_MP, Spotify, DMR, MP, DAB, FM, AUXIN, BLUETOOTH |
+
+Verified on both: discovery over Wi-Fi, power, sources, volume, presets (play, store), icons, the identity read without a session, and reading the clock (24 h, source FM, UTC+1, sleep timer present). Neither has `nav.preset.delete`, `nav.preset.swap.*` or `sys.alarm.*`. Changing the clock settings and the sleep timer has been verified on the simulator only.
 
 ## 9. Build and release
 
