@@ -7,7 +7,7 @@
   "MenuLanguage": "Jazyk",
   "MenuLogging": "Diagnostika",
   "MenuTheme": "Motiv",
-  "SameAsWindows": "Podle Windows",
+  "FollowWindowsAs": "Podle Windows ({current})",
   "ThemeLight": "Světlý",
   "ThemeDark": "Tmavý",
   "ErrorCaption": "WinDok",

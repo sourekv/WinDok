@@ -1,6 +1,6 @@
 # WinDok – Functional Specification
 
-Version 0.4.12 · Windows 10/11 desktop application for remote control of internet radios with a Frontier Silicon chip.
+Version 0.4.13 · Windows 10/11 desktop application for remote control of internet radios with a Frontier Silicon chip.
 
 This document describes **what** the app does from the user's point of view. How it is built is in [TECHNICAL.md](TECHNICAL.md). UI texts are quoted from the English dictionary (`en.json`); the Czech texts are equivalent.
 
@@ -180,12 +180,12 @@ Settings the radio does not have are hidden. Setting the time by hand is not off
 ## 9. Languages
 
 - Czech and English. The default is the Windows display language, or English if it is not supported.
-- *Settings*, *Language*: *Same as Windows*, *Čeština*, *English*. The change applies at once, without a restart, and is saved.
+- *Settings*, *Language*: *Use Windows setting (current)* (default), a separator, then *Čeština*, *English*. The first item shows the language Windows currently resolves to, e.g. *Use Windows setting (English)* / *Podle Windows (Čeština)*. Choosing it removes the saved language. The change applies at once, without a restart, and is saved. Only one item is checked.
 
 ## 10. Theme
 
-- *Settings*, *Theme*: *Same as Windows* (default), *Light*, *Dark*. The change applies at once and is saved.
-- With *Same as Windows*, the app follows a change of the Windows app mode while it runs.
+- *Settings*, *Theme*: *Use Windows setting (current)* (default), a separator, then *Light*, *Dark*. The first item shows the current Windows app mode in lower case, e.g. *Use Windows setting (dark)* / *Podle Windows (tmavý)*, and updates when Windows switches. The change applies at once and is saved. Only one item is checked.
+- With *Use Windows setting*, the app follows a change of the Windows app mode while it runs.
 
 ## 11. State, refresh and errors
 

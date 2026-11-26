@@ -38,10 +38,12 @@ public partial class MainWindow : Window
     {
         var menu = new ContextMenu { PlacementTarget = SettingsButton, Placement = PlacementMode.Top };
 
+        // Each submenu: "follow Windows (current value)", a separator, then the fixed choices.
         var language = new MenuItem { Header = L.Get("MenuLanguage") };
-        var system = new MenuItem { Header = L.SameAsWindows, IsChecked = App.Settings.Language is null };
-        system.Click += (_, _) => SetLanguage(null);
-        language.Items.Add(system);
+        var systemLanguage = L.Languages.First(l => l.Code == L.SystemLanguage).Name;
+        var languageSystem = new MenuItem { Header = L.FollowWindowsAs(systemLanguage), IsChecked = !L.IsSupported(App.Settings.Language) };
+        languageSystem.Click += (_, _) => SetLanguage(null);
+        language.Items.Add(languageSystem);
         language.Items.Add(new Separator());
         foreach (var lang in L.Languages)
         {
@@ -52,18 +54,22 @@ public partial class MainWindow : Window
         menu.Items.Add(language);
 
         var theme = new MenuItem { Header = L.Get("MenuTheme") };
-        foreach (var (code, text) in new[] { ((string?)null, L.SameAsWindows), (ThemeManager.LightCode, L.ThemeLight), (ThemeManager.DarkCode, L.ThemeDark) })
+        var themeSystem = new MenuItem { Header = ThemeSystemText(), IsChecked = !ThemeManager.IsSupported(App.Settings.Theme) };
+        themeSystem.Click += (_, _) => SetTheme(null);
+        theme.Items.Add(themeSystem);
+        theme.Items.Add(new Separator());
+        foreach (var (code, text) in new[] { (ThemeManager.LightCode, L.ThemeLight), (ThemeManager.DarkCode, L.ThemeDark) })
         {
             var item = new MenuItem { Header = text, IsChecked = App.Settings.Theme == code };
-            item.Click += (_, _) =>
-            {
-                App.Settings.Theme = code;
-                App.SaveSettings();
-                ThemeManager.SetPreference(code);
-            };
+            item.Click += (_, _) => SetTheme(code);
             theme.Items.Add(item);
         }
         menu.Items.Add(theme);
+
+        // Windows can switch light/dark while the menu is open.
+        void OnSystemThemeChanged() => themeSystem.Header = ThemeSystemText();
+        ThemeManager.SystemThemeChanged += OnSystemThemeChanged;
+        menu.Closed += (_, _) => ThemeManager.SystemThemeChanged -= OnSystemThemeChanged;
 
         menu.Items.Add(new Separator());
         var logging = new MenuItem { Header = L.Get("MenuLogging"), IsCheckable = true, IsChecked = App.Settings.Logging, ToolTip = AppLog.FilePath };
@@ -79,6 +85,18 @@ public partial class MainWindow : Window
         menu.IsOpen = true;
     }
 
+    private static string ThemeSystemText() =>
+        L.FollowWindowsAs((ThemeManager.ReadSystemIsDark() ? L.ThemeDark : L.ThemeLight).ToLowerInvariant());
+
+    /// <summary>Switches the theme; null = follow the Windows app mode.</summary>
+    private static void SetTheme(string? code)
+    {
+        App.Settings.Theme = code;
+        App.SaveSettings();
+        ThemeManager.SetPreference(code);
+    }
+
+    /// <summary>Switches the language; null = follow the Windows display language.</summary>
     private static void SetLanguage(string? code)
     {
         App.Settings.Language = code;

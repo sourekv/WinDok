@@ -110,7 +110,8 @@ public static class L
 
     // ------------------------------------------------------------ main window
 
-    public static string SameAsWindows => Text();
+    /// <summary>"Follow Windows" menu item showing what Windows currently resolves to.</summary>
+    public static string FollowWindowsAs(string current) => Format(nameof(FollowWindowsAs), ("current", current));
     public static string ThemeLight => Text();
     public static string ThemeDark => Text();
     public static string ErrorCaption => Text();

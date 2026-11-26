@@ -7,7 +7,7 @@
   "MenuLanguage": "Language",
   "MenuLogging": "Diagnostics",
   "MenuTheme": "Theme",
-  "SameAsWindows": "Same as Windows",
+  "FollowWindowsAs": "Use Windows setting ({current})",
   "ThemeLight": "Light",
   "ThemeDark": "Dark",
   "ErrorCaption": "WinDok",

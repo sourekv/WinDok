@@ -53,6 +53,9 @@ public static class ThemeManager
 
     public static bool IsDark { get; private set; } = true;
 
+    /// <summary>Raised on the UI thread when Windows may have switched its app mode (light/dark).</summary>
+    public static event Action? SystemThemeChanged;
+
     /// <summary>User choice: null = follow Windows, "light" or "dark".</summary>
     public static string? Preference { get; private set; }
 
@@ -69,6 +72,7 @@ public static class ThemeManager
             {
                 var dark = EffectiveIsDark();
                 if (dark != IsDark) Apply(dark);
+                SystemThemeChanged?.Invoke();
             });
         };
         // Windows created later get their title bar coloured as soon as they have a handle.

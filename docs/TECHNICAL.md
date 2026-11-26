@@ -1,6 +1,6 @@
 # WinDok – Technical Documentation
 
-Version 0.4.12. This document explains how WinDok is built and how it talks to the radios. What the app does for the user is in [SPECIFICATION.md](SPECIFICATION.md).
+Version 0.4.13. This document explains how WinDok is built and how it talks to the radios. What the app does for the user is in [SPECIFICATION.md](SPECIFICATION.md).
 
 ## 1. Overview
 
@@ -338,7 +338,7 @@ Saving writes `settings.json.tmp` and then moves it over the file, so a crash ca
 - **MVVM without a framework.** `ObservableObject` (`Set`, `OnPropertyChanged`) and `RelayCommand` are in `ViewModels/Mvvm.cs`. Converters: `BoolToVis` (WPF built-in), `InvBoolToVis` and `NullToVis` (`Views/Converters.cs`; `NullToVis` also hides empty strings).
 - **Styles** in `App.xaml`: `Section` cards, `AccentButton`, `FlatButton`, `IconButton`, `RoundButton` (`Tag=True` = accent; needs the `True` `sys:Boolean` resource because `Tag="True"` would be a string), `ListRow`, `SectionTitle`, `Hint`. The icon font is Segoe Fluent Icons with Segoe MDL2 Assets as the fallback.
 - **Colours** are `DynamicResource` brushes (`BgBrush`, `SurfaceBrush`, `TextBrush`, `MutedBrush`, `AccentBrush`, `DangerBrush`, `PowerOffBrush`, …). `ThemeManager.Apply(dark)` replaces them in the application resources.
-- **Theme:** `ThemeManager` reads `HKCU\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize\AppsUseLightTheme` and listens to `SystemEvents.UserPreferenceChanged` while following Windows. `WINDOK_THEME` overrides it for tests. The title bar follows the theme through DWM immersive dark mode.
+- **Theme:** `ThemeManager` reads `HKCU\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize\AppsUseLightTheme` and listens to `SystemEvents.UserPreferenceChanged` while following Windows; its `SystemThemeChanged` event also refreshes the "Use Windows setting (dark)" text of an open settings menu. `WINDOK_THEME` overrides it for tests. The title bar follows the theme through DWM immersive dark mode.
 - **Menus** (settings, EQ) are built in code-behind as `ContextMenu`s, so they always reflect the current language and state.
 - **Dialogs:** `RadioDialog` is modal and owned by the main window. Yes/no questions use `MessageBox`.
 - **Accessibility:** icon buttons have `AutomationProperties.Name` equal to their tooltip, so UI Automation and screen readers see a name.
