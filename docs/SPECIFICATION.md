@@ -1,6 +1,6 @@
 # WinDok – Functional Specification
 
-Version 0.4.13 · Windows 10/11 desktop application for remote control of internet radios with a Frontier Silicon chip.
+Version 0.4.14 · Windows 10/11 desktop application for remote control of internet radios with a Frontier Silicon chip.
 
 This document describes **what** the app does from the user's point of view. How it is built is in [TECHNICAL.md](TECHNICAL.md). UI texts are quoted from the English dictionary (`en.json`); the Czech texts are equivalent.
 
@@ -25,8 +25,8 @@ Everything runs over plain HTTP from the PC to the radio on the local network. T
 | Item | Value |
 |---|---|
 | OS | Windows 10 or 11, x64 |
-| Technology | .NET 8, WPF |
-| Distribution | One self-contained `WinDok.exe` (~65 MB), no installer and no .NET runtime needed |
+| Technology | .NET 10, WPF |
+| Distribution | One self-contained `WinDok.exe` (~60 MB), no installer and no .NET runtime needed |
 | UI languages | Czech, English (section 9) |
 | Theme | Light, dark, or following Windows (section 10) |
 | Network | The PC and the radio in the same local network; UDP multicast allowed for discovery |

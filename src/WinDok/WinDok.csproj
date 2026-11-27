@@ -2,7 +2,7 @@
 
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
-    <TargetFramework>net8.0-windows</TargetFramework>
+    <TargetFramework>net10.0-windows</TargetFramework>
     <UseWPF>true</UseWPF>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
@@ -13,7 +13,7 @@
     <Product>WinDok</Product>
     <AssemblyTitle>WinDok</AssemblyTitle>
     <Description>Remote control for Frontier Silicon (FSAPI) internet radios</Description>
-    <Version>0.4.13</Version>
+    <Version>0.4.14</Version>
 
     <!-- Single self-contained .exe, no .NET runtime needed on the target PC. -->
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>

@@ -1,6 +1,6 @@
 # WinDok – Technical Documentation
 
-Version 0.4.13. This document explains how WinDok is built and how it talks to the radios. What the app does for the user is in [SPECIFICATION.md](SPECIFICATION.md).
+Version 0.4.14. This document explains how WinDok is built and how it talks to the radios. What the app does for the user is in [SPECIFICATION.md](SPECIFICATION.md).
 
 ## 1. Overview
 
@@ -8,7 +8,7 @@ WinDok has two layers and talks to the radio over the local network.
 
 | Layer | Part | Contents |
 |---|---|---|
-| **WinDok.exe** (WPF, .NET 8) | Views | `MainWindow`, `RadioDialog`, `ClockDialog` (XAML and a small code-behind) |
+| **WinDok.exe** (WPF, .NET 10) | Views | `MainWindow`, `RadioDialog`, `ClockDialog` (XAML and a small code-behind) |
 | | ViewModels | `MainViewModel` (list of radios, discovery); `RadioViewModel` (one radio: connect, poll, commands) |
 | | Services | `AppSettings`, `AppLog`, `RadioIcons`, `ThemeManager` |
 | | Localization | `L`, `{loc:T Key}`, `Languages/*.json` |
@@ -28,8 +28,8 @@ There are no NuGet packages in the app or the library. The tests use xUnit.
 
 | Project | Kind | Purpose |
 |---|---|---|
-| `src/WinDok.Fsapi` | class library (`net8.0`) | FSAPI protocol, discovery. Usable without WPF (FsapiCli uses it). |
-| `src/WinDok` | WPF exe (`net8.0-windows`, win-x64) | The app |
+| `src/WinDok.Fsapi` | class library (`net10.0`) | FSAPI protocol, discovery. Usable without WPF (FsapiCli uses it). |
+| `src/WinDok` | WPF exe (`net10.0-windows`, win-x64) | The app |
 | `tests/WinDok.Tests` | xUnit | Protocol tests against FakeRadio, dictionary tests |
 | `tools/FakeRadio` | console + library | Simulated radio (HTTP + SSDP) |
 | `tools/FsapiCli` | console | Discovery and raw FSAPI requests for diagnostics |
