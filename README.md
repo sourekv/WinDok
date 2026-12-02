@@ -106,3 +106,9 @@ tools/make-icon.ps1 icon generator
 ```
 
 The look (palette, buttons, light/dark theme) and the way the app is localized follow the sibling project TasmoPanel.
+
+## AI Disclosure
+
+This project was developed with the assistance of AI tools (Anthropic's Claude), including help with code, documentation, and commit messages. All AI-generated output was reviewed and tested by the author, who remains responsible for the final result.
+
+The software is provided "as is", without warranty of any kind. Because parts of it were AI-assisted, it may contain errors or unexpected behavior. Test it carefully before relying on it.
