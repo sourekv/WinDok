@@ -107,6 +107,14 @@ tools/make-icon.ps1 icon generator
 
 The look (palette, buttons, light/dark theme) and the way the app is localized follow the sibling project TasmoPanel.
 
+## License
+
+Copyright (C) 2026 Vladimir Sourek
+
+This program is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation, version 3 of the License. It is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See [LICENSE](LICENSE) for the full text.
+
+The license applies to the versions after 0.4.14; 0.4.14 and earlier releases were published without a license.
+
 ## AI Disclosure
 
 This project was developed with the assistance of AI tools (Anthropic's Claude), including help with code, documentation, and commit messages. All AI-generated output was reviewed and tested by the author, who remains responsible for the final result.
