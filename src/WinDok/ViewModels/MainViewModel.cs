@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.Diagnostics;
 using System.Windows.Input;
 using WinDok.Fsapi;
 using WinDok.Localization;
@@ -11,6 +12,7 @@ public sealed class MainViewModel : ObservableObject
 {
     private RadioViewModel? _selected;
     private bool _isScanning;
+    private bool _checkingUpdates;
     private string? _statusText;
     private CancellationTokenSource? _scan;
 
@@ -68,6 +70,32 @@ public sealed class MainViewModel : ObservableObject
 
     /// <summary>Asks a yes/no question (set by the window).</summary>
     public Func<string, bool>? Confirm { get; set; }
+
+    /// <summary>Shows a message (set by the window).</summary>
+    public Action<string>? ShowInfo { get; set; }
+
+    /// <summary>Settings → Check for updates. Only on request; the app never checks on its own.</summary>
+    public async Task CheckUpdatesAsync()
+    {
+        if (_checkingUpdates) return;
+        _checkingUpdates = true;
+        var status = L.UpdateChecking;
+        if (!IsScanning) StatusText = status;
+        Version? latest = null;
+        try { latest = await UpdateChecker.GetLatestAsync(); }
+        catch (Exception ex) { AppLog.Write($"Update check failed: {ex.GetType().Name}: {ex.Message}"); }
+        _checkingUpdates = false;
+        if (StatusText == status) StatusText = null; // a scan started meanwhile keeps its own text
+
+        var current = UpdateChecker.Current;
+        if (latest is null) ShowInfo?.Invoke(L.UpdateFailed);
+        else if (latest <= current) ShowInfo?.Invoke(L.UpdateNone(current.ToString()));
+        else if (Confirm?.Invoke(L.UpdateAvailable(latest.ToString(), current.ToString())) == true)
+        {
+            try { Process.Start(new ProcessStartInfo(UpdateChecker.ReleasePage) { UseShellExecute = true }); }
+            catch (Exception ex) { ShowInfo?.Invoke(L.ErrOther(ex.Message)); }
+        }
+    }
 
     // ------------------------------------------------------------------ discovery
 

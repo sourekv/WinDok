@@ -1,6 +1,6 @@
 # WinDok – Technical Documentation
 
-Version 0.4.14. This document explains how WinDok is built and how it talks to the radios. What the app does for the user is in [SPECIFICATION.md](SPECIFICATION.md).
+Version 0.4.15. This document explains how WinDok is built and how it talks to the radios. What the app does for the user is in [SPECIFICATION.md](SPECIFICATION.md).
 
 ## 1. Overview
 
@@ -10,7 +10,7 @@ WinDok has two layers and talks to the radio over the local network.
 |---|---|---|
 | **WinDok.exe** (WPF, .NET 10) | Views | `MainWindow`, `RadioDialog`, `ClockDialog` (XAML and a small code-behind) |
 | | ViewModels | `MainViewModel` (list of radios, discovery); `RadioViewModel` (one radio: connect, poll, commands) |
-| | Services | `AppSettings`, `AppLog`, `RadioIcons`, `ThemeManager` |
+| | Services | `AppSettings`, `AppLog`, `RadioIcons`, `ThemeManager`, `UpdateChecker` |
 | | Localization | `L`, `{loc:T Key}`, `Languages/*.json` |
 | **WinDok.Fsapi** (class library, no UI; referenced by WinDok.exe) | `FsapiClient` | HTTP transport, session, `GET` / `SET` / `LIST_GET_NEXT` / `GET_MULTIPLE` |
 | | `Radio` | typed operations, node names (`Nodes`) |
@@ -333,6 +333,12 @@ Saving writes `settings.json.tmp` and then moves it over the file, so a crash ca
 - `RadioViewModel.Fail`: transport errors with the inner cause and the count in a row (`HttpRequestException (1x): …`); FSAPI refusals once per new error text.
 - The settings menu: *Log switched on* / *Log switched off*.
 
+### 5.2 Update check (`UpdateChecker`)
+
+`MainViewModel.CheckUpdatesAsync` (the *Check for updates…* item) calls `GET https://api.github.com/repos/sourekv/WinDok/releases/latest` with a 10 s timeout and reads the version from `tag_name` (`v0.4.15`). It is compared with the assembly version as numbers, always in three parts. The request carries only the app name as `User-Agent`, which GitHub requires. The page opened in the browser is a constant, never taken from the answer. Any failure shows one message and its cause goes to the diagnostic log.
+
+GitHub allows 60 requests per hour from one address without signing in; over the limit, the check reports a failure.
+
 ## 6. UI implementation
 
 - **MVVM without a framework.** `ObservableObject` (`Set`, `OnPropertyChanged`) and `RelayCommand` are in `ViewModels/Mvvm.cs`. Converters: `BoolToVis` (WPF built-in), `InvBoolToVis` and `NullToVis` (`Views/Converters.cs`; `NullToVis` also hides empty strings).
@@ -361,6 +367,7 @@ Saving writes `settings.json.tmp` and then moves it over the file, so a crash ca
 | Client | session creation, wrong PIN (403), session takeover followed by a new session and a retry, `GET_MULTIPLE` and the fallback without it, paged lists, URL building |
 | Radio | info, status, power, modes, volume, mute, EQ, sleep timer (set, read, off, standby when it runs out), clock (read, set every setting, radio without a clock, date/time parsing), play/pause/stop/next, stop as the fallback for a refused pause, stop as the toggle for live streams and as the fallback when play is ignored, `play.caps` (per source, missing on old firmware), presets (list, select, store, delete supported / unsupported), browsing (open, up, root, play), navigation after a source change on the radio |
 | Discovery | address check (`/devices`, FSAPI answer, other HTTP servers rejected); identity read without a session. The SSDP part is verified manually against the simulator and real radios. |
+| Updates | version read from the release data, numeric comparison, answers without a version rejected |
 | Languages | same keys and placeholders in all dictionaries, every typed `L` member and every key used in XAML and code exists, composed keys exist, language resolution order |
 
 Each test starts its own `FakeRadioServer` on a unique free port (avoids reuse issues after an `HttpListener` closes).
@@ -432,7 +439,7 @@ For a new node: add the name to `Nodes`, a typed method to `Radio` with feature 
 - FSAPI is unencrypted HTTP and the PIN goes in the URL. It only protects against casual control within the LAN.
 - PINs are stored in plain text in the user profile.
 - The app only connects to addresses found by SSDP (and confirmed by `/devices`) or typed by the user, plus the cover-art URL the radio reports.
-- No telemetry, no external servers. Cover art URLs may point to the internet (station logos); they are fetched as images only.
+- No telemetry. The app contacts no external server on its own; the update check asks GitHub only when the user starts it. Cover art URLs may point to the internet (station logos); they are fetched as images only.
 
 ## 12. Sources
 

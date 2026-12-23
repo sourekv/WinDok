@@ -1,6 +1,6 @@
 # WinDok – Functional Specification
 
-Version 0.4.14 · Windows 10/11 desktop application for remote control of internet radios with a Frontier Silicon chip.
+Version 0.4.15 · Windows 10/11 desktop application for remote control of internet radios with a Frontier Silicon chip.
 
 This document describes **what** the app does from the user's point of view. How it is built is in [TECHNICAL.md](TECHNICAL.md). UI texts are quoted from the English dictionary (`en.json`); the Czech texts are equivalent.
 
@@ -16,7 +16,7 @@ WinDok lets one Windows user control internet radios and smart speakers in the h
 - browse the radio's menus (stations, podcasts, media server) and play items from them,
 - set the sleep timer, and show and set the radio's clock.
 
-Everything runs over plain HTTP from the PC to the radio on the local network. There is no cloud service, account or vendor server.
+Everything runs over plain HTTP from the PC to the radio on the local network. There is no cloud service, account or vendor server. Apart from cover art, whose address comes from the radio, the only other server the app contacts is GitHub, and only when the user checks for updates (section 13.2).
 
 **Out of scope:** multiroom (grouping speakers), alarms, radio setup (Wi-Fi, firmware update, factory reset), Spotify account linking, DAB/FM details (signal, frequency, scanning), searching in the browser, reordering presets (planned, see [ROADMAP.md](ROADMAP.md)), control from outside the home network, and radios without FSAPI (e.g. Sonos, Chromecast-only devices).
 
@@ -44,7 +44,7 @@ From top to bottom:
 3. **Search network** (accent button): starts discovery (section 4.1). While it runs, a progress bar and *Searching the network for radios…* appear under the buttons.
 4. **+ Add by IP…**: opens the *Add radio* dialog (section 6).
 5. Status line with the result of the last search: *Radios found: {found}, new: {new}*, the hint from *ScanNothing*, or *Search failed: {message}*.
-6. **Settings**: menu with *Language*, *Theme* (sections 9, 10) and *Diagnostics* (section 13.1).
+6. **Settings**: menu with *Language*, *Theme* (sections 9, 10), *Diagnostics* (section 13.1) and *Check for updates…* (section 13.2).
 
 Selecting a radio in the list shows it in the main area. The selection is remembered and restored at the next start.
 
@@ -249,6 +249,18 @@ PINs are stored in plain text (they protect the radio in the home network only).
 ```
 
 The log contains the addresses of the radios. It is meant for troubleshooting; look through it before sending it to anyone.
+
+### 13.2 Check for updates
+
+*Settings*, *Check for updates…* (Czech: *Zkontrolovat aktualizace…*) compares the running version with the latest release on GitHub. It runs only when the user clicks it; the app never checks on its own. While it runs, the status line in the sidebar shows *Checking for updates…*.
+
+| Result | Message |
+|---|---|
+| No newer version | *You have the latest version ({current}).* |
+| Newer version | *A newer version {latest} is available, you have {current}. Open the download page?* **Yes** opens the release page in the browser. |
+| No connection, GitHub error | *Could not check for updates. Check your internet connection and try again later.* The app keeps running. |
+
+Nothing is downloaded or installed, and no data about the user or the radios is sent.
 
 ## 14. Known limitations
 

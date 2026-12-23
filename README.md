@@ -23,6 +23,7 @@ Documentation: [functional specification](docs/SPECIFICATION.md) (what the app d
 - **Browse**: folders and items of the source, up, back to the top, play (`netRemote.nav.list`, `nav.action.navigate`, `nav.action.selectItem`, waiting for `nav.status`).
 - State refreshes every 2 s while a radio is shown (in one `GET_MULTIPLE` request; older firmware gets one `GET` per value).
 - Czech and English interface (default: Windows language), light / dark theme (default: Windows). Both are in the *Settings* menu.
+- **Check for updates** in the *Settings* menu: compares the running version with the latest [release on GitHub](https://github.com/sourekv/WinDok/releases) and offers to open the download page. It runs only when you click it; nothing is downloaded or installed, and no data about you or your radios is sent.
 
 Settings and the radio list are stored in `%APPDATA%\WinDok\settings.json`. PINs are stored in plain text.
 
@@ -82,7 +83,7 @@ dotnet run --project tools/FsapiCli -- list 192.168.1.20 netRemote.sys.caps.vali
 
 ## What has been verified
 
-- Tests (`dotnet test`): the FSAPI client and all radio operations against the simulated radio (sessions and session takeover, wrong PIN, `GET_MULTIPLE` and the fallback without it, paged lists, sources, presets, browsing including a source change on the radio itself, play/pause/stop/next, EQ, address check) and completeness of the cs/en dictionaries.
+- Tests (`dotnet test`): the FSAPI client and all radio operations against the simulated radio (sessions and session takeover, wrong PIN, `GET_MULTIPLE` and the fallback without it, paged lists, sources, presets, browsing including a source change on the radio itself, play/pause/stop/next, EQ, address check), reading the version of the latest release, and completeness of the cs/en dictionaries.
 - The real app against the simulated radio: SSDP discovery on the first start, all panel controls, the add dialog, the wrong-PIN message, the light and dark theme.
 - **Real radio** (user test, version 0.1.0): SSDP discovery over Wi-Fi, power on / standby, volume, presets and removing a radio from the list work; no problems found in the rest of the controls.
 - Storing and deleting presets: tested against the simulator. On the two real radios available (both Hama DIR3600MBT, firmware V2.11 and V2.14) `netRemote.play.addPreset` exists and `netRemote.nav.preset.delete` does not; storing has not been tried on them yet.
@@ -96,7 +97,8 @@ src/WinDok.Fsapi/   FSAPI library (no UI): FsapiClient (HTTP, sessions, GET/SET/
 src/WinDok/
   Languages/        languages.json, cs.json, en.json (embedded dictionaries)
   Localization/     L (typed texts), {loc:T Key} XAML extension
-  Services/         AppSettings (radio list and preferences), ThemeManager (light/dark)
+  Services/         AppSettings (radio list and preferences), ThemeManager (light/dark),
+                    UpdateChecker (latest GitHub release)
   ViewModels/       MainViewModel (list, discovery, add/remove), RadioViewModel (radio panel), MVVM helpers
   Views/            MainWindow, RadioDialog
 tests/WinDok.Tests/ FSAPI tests against FakeRadio, dictionary tests

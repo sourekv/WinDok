@@ -121,6 +121,10 @@ public static class L
     public static string ScanFound(int found, int fresh) => Format(nameof(ScanFound), ("found", found), ("new", fresh));
     public static string ScanNothing => Text();
     public static string ScanFailed(string message) => Format(nameof(ScanFailed), ("message", message));
+    public static string UpdateChecking => Text();
+    public static string UpdateNone(string current) => Format(nameof(UpdateNone), ("current", current));
+    public static string UpdateAvailable(string latest, string current) => Format(nameof(UpdateAvailable), ("latest", latest), ("current", current));
+    public static string UpdateFailed => Text();
 
     // ------------------------------------------------------------ radio panel
 

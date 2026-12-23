@@ -19,6 +19,7 @@ public partial class MainWindow : Window
         {
             ShowRadioDialog = (config, details) => RadioDialog.Show(this, config, details),
             Confirm = text => MessageBox.Show(this, text, L.ErrorCaption, MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes,
+            ShowInfo = text => MessageBox.Show(this, text, L.ErrorCaption, MessageBoxButton.OK, MessageBoxImage.Information),
         };
         DataContext = _vm;
         RadioViewModel.Confirm = _vm.Confirm;
@@ -33,7 +34,7 @@ public partial class MainWindow : Window
         base.OnClosing(e);
     }
 
-    /// <summary>Settings menu: language and theme (saved at once).</summary>
+    /// <summary>Settings menu: language, theme and diagnostics (saved at once), check for updates.</summary>
     private void SettingsButton_Click(object sender, RoutedEventArgs e)
     {
         var menu = new ContextMenu { PlacementTarget = SettingsButton, Placement = PlacementMode.Top };
@@ -82,6 +83,10 @@ public partial class MainWindow : Window
             if (logging.IsChecked) AppLog.Write($"Log switched on, version {AppLog.Version}, process {Environment.ProcessId}");
         };
         menu.Items.Add(logging);
+
+        var update = new MenuItem { Header = L.Get("UpdateMenu") };
+        update.Click += async (_, _) => await _vm.CheckUpdatesAsync();
+        menu.Items.Add(update);
         menu.IsOpen = true;
     }
 
